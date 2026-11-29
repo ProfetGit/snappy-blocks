@@ -22,7 +22,7 @@ public abstract class MultiPlayerGameModeMixin {
     /** The clicked face sets the pivot of the block this click places (PRD §5.1). */
     @Inject(method = "useItemOn", at = @At("HEAD"))
     private void snappy_blocks$face(LocalPlayer player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
-        Pops.clickedFace(hit.getDirection());
+        Pops.clickedFace(hit.getBlockPos(), hit.getDirection());
     }
 
 //? if <1.21.2 {
