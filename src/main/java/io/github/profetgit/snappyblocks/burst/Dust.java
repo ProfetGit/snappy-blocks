@@ -109,6 +109,21 @@ public final class Dust {
         return Tune.get(SIZE);
     }
 
+    /**
+     * How wide the shockwave rolls for the placing strength: well under full size below 100% (GitHub issue 30), only a
+     * little wider above it.
+     */
+    public static double reach() {
+        double s = Puff.strength();
+        return s < 1 ? 0.4 + 0.6 * s : 1 + 0.25 * (s - 1);
+    }
+
+    /** Half the width (blocks) of a sheet's quad as drawn. */
+    public static double half(DustArt.Sheet s) {
+        double base = s == DustArt.Sheet.RING ? RING_HALF * reach() : s == DustArt.Sheet.WISP ? WISP_HALF : POOF_HALF;
+        return base * size();
+    }
+
     /** The outward speed factor. */
     public static double speed() {
         return Tune.get(SPEED) * Config.get().amplitude() * (0.6 + 0.4 * Puff.strength());
@@ -140,7 +155,7 @@ public final class Dust {
     public static double radius(double u) {
         double at = Math.max(0, Math.min(1, u)) * (RING_RADIUS.length - 1);
         int i = Math.min(RING_RADIUS.length - 2, (int) at);
-        return (RING_RADIUS[i] + (RING_RADIUS[i + 1] - RING_RADIUS[i]) * (at - i)) * size();
+        return (RING_RADIUS[i] + (RING_RADIUS[i + 1] - RING_RADIUS[i]) * (at - i)) * size() * reach();
     }
 
     /** Opacity at {@code u} = age over life: full, thinning over the last half. */
@@ -209,7 +224,7 @@ public final class Dust {
             this.mirrored = mirrored;
             this.lifetime = life;
             this.hasPhysics = false;
-            this.quadSize = (float) (half(sheet) * size());
+            this.quadSize = (float) half(sheet);
             this.alpha = Dust.alpha(sheet, 0);
         }
 
@@ -375,7 +390,7 @@ public final class Dust {
             float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - cam.x), py = (float) (Mth.lerp(partialTick, this.yo, this.y) - cam.y),
                 pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - cam.z);
             Quaternionf q = lie != null ? lie : camera.rotation();
-            float h = (float) (half(sheet) * size());
+            float h = (float) half(sheet);
             float u0 = (float) (mirrored ? frame + 1 : frame) / sheet.frames, u1 = (float) (mirrored ? frame : frame + 1) / sheet.frames;
             int light = this.getLightColor(partialTick);
             RenderType type = RenderType.text(DustArt.id(sheet));
@@ -422,8 +437,4 @@ public final class Dust {
         }
     }
 *///?}
-
-    private static double half(DustArt.Sheet s) {
-        return s == DustArt.Sheet.RING ? RING_HALF : s == DustArt.Sheet.WISP ? WISP_HALF : POOF_HALF;
-    }
 }

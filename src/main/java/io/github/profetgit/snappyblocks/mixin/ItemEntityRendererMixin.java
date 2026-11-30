@@ -1,6 +1,7 @@
 package io.github.profetgit.snappyblocks.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.profetgit.snappyblocks.Probe;
 import io.github.profetgit.snappyblocks.burst.Bursts;
 import io.github.profetgit.snappyblocks.item.ItemFx;
 import io.github.profetgit.snappyblocks.item.ItemPose;
@@ -20,7 +21,11 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 *///?}
 
-/** Render-only offsets and the landing squash of an item; the entity's position is never touched (PRD §5.4). */
+/**
+ * Render-only offsets and the landing squash of an item; the entity's position is never touched (PRD §5.4). The pose
+ * changes sit just inside vanilla's own first push, so vanilla's pop undoes them. A push of ours at HEAD was left on the
+ * stack, and the game crashed, when a mod that draws items itself cancelled the method (ItemPhysic, GitHub issue 29).
+ */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
 //? if >=1.21.2 {
@@ -41,20 +46,17 @@ public abstract class ItemEntityRendererMixin {
     }
 
     /** The squash scales about the item's feet, which sit on the ground. */
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0, shift = At.Shift.AFTER), require = 0)
     private void snappy_blocks$squash(ItemEntityRenderState state, PoseStack ps, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
         ItemFxState fx = (ItemFxState) state;
-        ps.pushPose();
+        Probe.itemPoses++;
         if (fx.snappy_blocks$sxz() != 1 || fx.snappy_blocks$sy() != 1) ps.scale(fx.snappy_blocks$sxz(), fx.snappy_blocks$sy(), fx.snappy_blocks$sxz());
-    }
-
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("RETURN"))
-    private void snappy_blocks$unsquash(ItemEntityRenderState state, PoseStack ps, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
-        ps.popPose();
     }
 //?} else {
 /*    // no render states before 1.21.2: the offset is a translation of the pose, worked out where the draw starts
-    @Inject(method = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("HEAD"))
+    @Inject(method = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0, shift = At.Shift.AFTER), require = 0)
     private void snappy_blocks$squash(ItemEntity entity, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light, CallbackInfo ci) {
         long t0 = System.nanoTime();
         ItemPose pose = ItemPose.SHARED;
@@ -65,14 +67,9 @@ public abstract class ItemEntityRendererMixin {
         Bursts.offset(entity.getId(), pose);
         ItemFx.extract(entity, pose);
         ItemFx.spentNanos += System.nanoTime() - t0;
-        ps.pushPose();
+        Probe.itemPoses++;
         ps.translate(pose.x - x, pose.y - y, pose.z - z);
         if (pose.sxz != 1 || pose.sy != 1) ps.scale(pose.sxz, pose.sy, pose.sxz);
-    }
-
-    @Inject(method = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("RETURN"))
-    private void snappy_blocks$unsquash(ItemEntity entity, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light, CallbackInfo ci) {
-        ps.popPose();
     }
 *///?}
 }

@@ -173,7 +173,7 @@ abstract class SnappyScene extends Preview {
     // the shockwave's ring on the floor; drawn before the block that stands on it
     static void shockRing(Gfx g, float cx, float floor, int color, float age) {
         int life = Dust.ringLife();
-        if (age >= 0 && age < life) Diorama.ring(g, cx, floor, age / life, Dust.RING_HALF * Dust.size(), color);
+        if (age >= 0 && age < life) Diorama.ring(g, cx, floor, age / life, Dust.half(DustArt.Sheet.RING), color);
     }
 
     // the wisps racing on the shockwave's front

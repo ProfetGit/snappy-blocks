@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.65 — 2026-11-30
+
+- Fixed a crash with ItemPhysic as soon as an item lay on the ground. ([#29](https://github.com/ProfetGit/snappy-blocks/issues/29))
+- The shockwave's ring now follows the placing strength: much smaller at low strength, a little wider above 100%. ([#30](https://github.com/ProfetGit/snappy-blocks/issues/30))
+- Blocks placed into grass or snow layers now pop up from the ground and get their placing effect on the ground, instead of from the side you clicked. ([#30](https://github.com/ProfetGit/snappy-blocks/issues/30))
+
 ## 0.0.64 — 2026-11-28
 
 More fixes from your in-game reports.

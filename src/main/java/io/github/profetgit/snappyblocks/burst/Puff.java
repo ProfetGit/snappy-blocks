@@ -292,6 +292,8 @@ public final class Puff {
             }
             return;
         }
+        // a narrow shockwave starts inside the placed block's cell, where it is dark
+        double[] light = open(level, w);
         // the flat ring needs a surface to lie on
         int ground = 0;
         for (int i = -1; i <= 1; i++) {
@@ -302,7 +304,7 @@ public final class Puff {
             }
         }
         if (ground >= 5) {
-            Dust.spawn(level, DustArt.Sheet.RING, (age, out) -> set(out, mid, first, 0, second, 0, up, 0.015), up, open(level, w), rgb,
+            Dust.spawn(level, DustArt.Sheet.RING, (age, out) -> set(out, mid, first, 0, second, 0, up, 0.015), up, light, rgb,
                 Dust.ringLife(), false);
         }
         double turn = RANDOM.nextDouble();
@@ -314,11 +316,11 @@ public final class Puff {
             Dust.spawn(level, DustArt.Sheet.WISP, (age, out) -> {
                 double r = Dust.radius((double) age / Dust.ringLife()) + ahead * speed;
                 set(out, mid, first, c * r, second, d * r, up, Dust.WISP_HALF * Dust.size() * 0.7 + rise * speed * age);
-            }, null, null, rgb, life, RANDOM.nextBoolean());
+            }, null, light, rgb, life, RANDOM.nextBoolean());
         }
     }
 
-    /** The middle of a see-through neighbour of the placed block (above it first): where the ring takes its light. */
+    /** The middle of a see-through neighbour of the placed block (above it first): where the shockwave takes its light. */
     private static double[] open(ClientLevel level, Waiting w) {
         BlockPos best = w.pos.relative(w.support.getOpposite());
         if (level.getBlockState(best).canOcclude()) {

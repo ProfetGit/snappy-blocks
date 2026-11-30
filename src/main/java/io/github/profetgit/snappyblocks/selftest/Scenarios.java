@@ -1,5 +1,6 @@
 package io.github.profetgit.snappyblocks.selftest;
 
+import io.github.profetgit.snappyblocks.Compat;
 import io.github.profetgit.snappyblocks.Clock;
 import io.github.profetgit.snappyblocks.Probe;
 import io.github.profetgit.snappyblocks.Tune;
@@ -181,6 +182,12 @@ final class Scenarios {
             .check("event_2001", mc -> Probe.destroyEvents >= 1 && dirt.equals(Probe.lastDestroyEvent) ? null : "probe: " + Probe.summary())
             .check("event_2020", mc -> hits(dirt, t[0]))
             .run(mc -> SnappyBlocks.LOG.info("[selftest] smoke probe: {}, mined {} ticks", Probe.summary(), t[0]));
+
+        // GitHub issue 29: drawing a dropped item, also under a mod that takes item drawing over (addon itemphysic)
+        int[] posed = new int[1];
+        s.run(mc -> posed[0] = Probe.itemPoses).server(srv -> cmd(srv, item(0.5, Y + 0.5, -0.5, "apple", 1, ",PickupDelay:200")))
+            .waitTicks(30).check("item_drawn", mc -> Compat.landAside || Probe.itemPoses > posed[0] ? null : "the item pose hook never ran")
+            .server(srv -> cmd(srv, "kill @e[type=item]"));
     }
 
 //? if >=26.3 {

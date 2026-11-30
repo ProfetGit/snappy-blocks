@@ -9,6 +9,7 @@ import io.github.profetgit.snappyblocks.burst.Bursts;
 import io.github.profetgit.snappyblocks.burst.Chip;
 import io.github.profetgit.snappyblocks.burst.Cubes;
 import io.github.profetgit.snappyblocks.burst.Dust;
+import io.github.profetgit.snappyblocks.burst.DustArt;
 import io.github.profetgit.snappyblocks.burst.Puff;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -110,9 +111,14 @@ final class ParticleScenes {
             Config c = Config.get();
             c.placeStrength = 25;
             int few = Puff.blastCount(), puffsFew = Dust.count(Dust.Style.POOF);
+            double ringFew = Dust.half(DustArt.Sheet.RING), frontFew = Dust.radius(1);
             c.placeStrength = 200;
             int many = Puff.blastCount(), puffsMany = Dust.count(Dust.Style.POOF);
+            double ringMany = Dust.half(DustArt.Sheet.RING), frontMany = Dust.radius(1);
             c.placeStrength = 100;
+            double ring = Dust.half(DustArt.Sheet.RING);
+            SelfTest.record("ring_strength", ringFew < ring * 0.6 && ringMany > ring && ringMany <= ring * 1.3
+                && Math.abs(frontFew / ringFew - frontMany / ringMany) < 1e-6, ringFew + "/" + ring + "/" + ringMany);
             SnappyBlocks.LOG.info("[selftest] particles: strength 25/200: explosion {}/{}, poofs {}/{}", few, many, puffsFew, puffsMany);
             SelfTest.record("effect_strength", few > 0 && many >= few * 6 && puffsMany >= puffsFew * 6, few + "/" + many + " " + puffsFew + "/" + puffsMany);
         });

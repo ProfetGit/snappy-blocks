@@ -16,6 +16,8 @@ public final class Probe {
     public static int cracks;
     /** Times the selection-outline hook ran (same proof, same scene). */
     public static int outlines;
+    /** Times a dropped item was drawn through our pose hook (smoke proves it applies on every loader). */
+    public static int itemPoses;
     public static int placed, placedPredicted, removed, removedPredicted, destroyEvents, hitEvents;
     public static BlockPos lastPlaced, lastRemoved, lastDestroyEvent, lastHitEvent;
     /** Inside ClientLevel.syncBlockState: the server corrected a prediction (a denied placement or break). */
