@@ -99,7 +99,8 @@ public final class Pops {
     private static final double REMOTE_RANGE = 16;
     static final String REGROW_TICKS = Tune.def("deny.regrow", 4);
     private static Direction lastFace;
-    private static BlockPos lastClicked;
+    /** The block the last click hit, if placing could replace it (grass, a snow layer); otherwise null. */
+    private static BlockPos lastReplaceable;
     private static long lastFaceTick = -1;
 
     /** Pop copies drawn into Iris's shadow pass (test hook). */
@@ -135,7 +136,8 @@ public final class Pops {
 
     /** MultiPlayerGameMode.useItemOn: the block and face the player clicked, for the pivot of what it places. */
     public static void clickedFace(BlockPos clicked, Direction face) {
-        lastClicked = clicked.immutable();
+        ClientLevel level = Minecraft.getInstance().level;
+        lastReplaceable = level != null && level.getBlockState(clicked).canBeReplaced() ? clicked.immutable() : null;
         lastFace = face;
         lastFaceTick = Clock.ticks();
     }
@@ -328,7 +330,7 @@ public final class Pops {
      * clicked block's place (grass, a snow layer) wasn't set against the clicked face: the floor too.
      */
     private static Direction support(BlockPos pos, int mode) {
-        return mode == LOCAL && lastFaceTick == Clock.ticks() && lastFace != null && !pos.equals(lastClicked) ? lastFace.getOpposite() : Direction.DOWN;
+        return mode == LOCAL && lastFaceTick == Clock.ticks() && lastFace != null && !pos.equals(lastReplaceable) ? lastFace.getOpposite() : Direction.DOWN;
     }
 
     private static boolean start(BlockPos pos, BlockState state, double t0, Pop half, int mode) {
