@@ -99,6 +99,8 @@ public final class Pops {
     private static final double REMOTE_RANGE = 16;
     static final String REGROW_TICKS = Tune.def("deny.regrow", 4);
     private static Direction lastFace;
+    /** The block the last click hit, if placing could replace it (grass, a snow layer); otherwise null. */
+    private static BlockPos lastReplaceable;
     private static long lastFaceTick = -1;
 
     /** Pop copies drawn into Iris's shadow pass (test hook). */
@@ -132,8 +134,10 @@ public final class Pops {
         return POPS.containsKey(pos.asLong());
     }
 
-    /** MultiPlayerGameMode.useItemOn: the face the player clicked, for the pivot of what it places. */
-    public static void clickedFace(Direction face) {
+    /** MultiPlayerGameMode.useItemOn: the block and face the player clicked, for the pivot of what it places. */
+    public static void clickedFace(BlockPos clicked, Direction face) {
+        ClientLevel level = Minecraft.getInstance().level;
+        lastReplaceable = level != null && level.getBlockState(clicked).canBeReplaced() ? clicked.immutable() : null;
         lastFace = face;
         lastFaceTick = Clock.ticks();
     }
@@ -317,13 +321,16 @@ public final class Pops {
         // one puff per door or bed
         boolean second = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
             || state.hasProperty(BlockStateProperties.BED_PART) && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD;
-        if (!second && drawnLikeModel(state)) Puff.queue(pos, state, support(mode), t0);
+        if (!second && drawnLikeModel(state)) Puff.queue(pos, state, support(pos, mode), t0);
         return popOn() && start(pos, state, t0, half, mode);
     }
 
-    /** The face a placed block was set against. Another player's click isn't known: the floor. */
-    private static Direction support(int mode) {
-        return mode == LOCAL && lastFaceTick == Clock.ticks() && lastFace != null ? lastFace.getOpposite() : Direction.DOWN;
+    /**
+     * The face a placed block was set against. Another player's click isn't known: the floor. A block that took the
+     * clicked block's place (grass, a snow layer) wasn't set against the clicked face: the floor too.
+     */
+    private static Direction support(BlockPos pos, int mode) {
+        return mode == LOCAL && lastFaceTick == Clock.ticks() && lastFace != null && !pos.equals(lastReplaceable) ? lastFace.getOpposite() : Direction.DOWN;
     }
 
     private static boolean start(BlockPos pos, BlockState state, double t0, Pop half, int mode) {
@@ -336,7 +343,7 @@ public final class Pops {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         // another player's placement grows from the floor
-        Direction support = support(mode);
+        Direction support = support(pos, mode);
         float px = 0.5f + 0.5f * support.getStepX(), py = 0.5f + 0.5f * support.getStepY(), pz = 0.5f + 0.5f * support.getStepZ();
         if (mode == REGROW) {
             py = 0.5f;
