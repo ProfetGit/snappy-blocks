@@ -331,13 +331,19 @@ final class ParticleScenes {
         }).waitTicks(30).run(mc -> {
             Config.get().chips = false;
             base[0] = Cubes.drawn;
+            base[1] = Chip.shrunk;
+            SelfTest.startCapture("crumbs", 150);
         }).server(srv -> cmd(srv, "setblock 0 " + Y + " 0 minecraft:air destroy")).waitTicks(10).check("cubes_vanilla", mc -> {
             int drawn = Cubes.drawn - base[0];
+            return drawn > 0 ? null : "vanilla crumbs stayed flat";
+        }).waitTicks(45).check("crumbs_shrink", mc -> {
+            SelfTest.stopCapture();
+            int shrunk = Chip.shrunk - base[1];
             Config c = Config.get();
             c.chips = true;
             c.cubes = false;
             if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
-            return drawn > 0 ? null : "vanilla crumbs stayed flat";
+            return shrunk > 0 ? null : "vanilla crumbs never shrank";
         });
     }
 }

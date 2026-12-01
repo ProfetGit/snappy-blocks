@@ -1,11 +1,14 @@
 package io.github.profetgit.snappyblocks.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.burst.Chip;
 import io.github.profetgit.snappyblocks.burst.Cubes;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.TerrainParticle;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -77,6 +80,14 @@ public abstract class SingleQuadParticleMixin extends Particle {
         snappy_blocks$draw(out, camera.getPosition(), partialTick);
     }
 *///?}
+
+    /** Vanilla's block crumbs shrink away like the mod's chips (which do it themselves) instead of blinking out. */
+    @ModifyReturnValue(method = "getQuadSize", at = @At("RETURN"))
+    private float snappy_blocks$shrink(float size, float partialTick) {
+        Object self = this;
+        if (!(self instanceof TerrainParticle) || self instanceof Chip || !Config.get().enabled) return size;
+        return size * Chip.crumbShrink(this.lifetime, this.age + partialTick);
+    }
 
     @Unique
 //? if >=1.21.2 {

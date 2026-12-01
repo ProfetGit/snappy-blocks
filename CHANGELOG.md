@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.69
+
+- The game's own block crumbs (from breaking, mining, running and falling) now shrink away instead of blinking out, flat or as 3D cubes.
+
 ## 0.0.68 — 2026-12-01
 
 - Break chips no longer hang from ceilings and spin there when you mine under a roof. ([#43](https://github.com/ProfetGit/snappy-blocks/issues/43))

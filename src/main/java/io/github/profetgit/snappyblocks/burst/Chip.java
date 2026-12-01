@@ -79,6 +79,8 @@ public final class Chip extends TerrainParticle {
     public static int bounced;
     /** Chips that met a ceiling, and chips that then stayed in the air for 5 ticks (test hooks). */
     public static int roofed, hung;
+    /** Sizes asked of a vanilla crumb while it shrank (test hook). */
+    public static int shrunk;
     private int still;
 
     private Material material = Material.PLAIN;
@@ -137,8 +139,19 @@ public final class Chip extends TerrainParticle {
     /** A chip shrinks away over its last ticks: a 2x chip near the camera that blinks out reads as a pop. */
     @Override
     public float getQuadSize(float a) {
-        float left = this.lifetime - this.age - a;
-        return super.getQuadSize(a) * Math.clamp(left / FADE_TICKS, 0f, 1f);
+        return super.getQuadSize(a) * shrink(this.lifetime, this.age + a, FADE_TICKS);
+    }
+
+    /** The share of its size a particle has left at {@code age} ticks: it shrinks to nothing over its last {@code ticks}. */
+    public static float shrink(int lifetime, float age, float ticks) {
+        return Math.clamp((lifetime - age) / ticks, 0f, 1f);
+    }
+
+    /** Vanilla's crumbs can live only 4 ticks: they shrink over their last half, at most as long as a chip. */
+    public static float crumbShrink(int lifetime, float age) {
+        float left = shrink(lifetime, age, Math.clamp(lifetime / 2f, 1f, FADE_TICKS));
+        if (left < 1) shrunk++;
+        return left;
     }
 
     /** Half the box of a chip of this size factor: what is drawn, flat or as a cube. */
