@@ -143,8 +143,12 @@ public final class PopRenderState extends MovingBlockRenderState {
         if (type == RenderType.solid() && composed(blockState)) type = RenderType.cutoutMipped();
         if (type == RenderType.translucent()) type = RenderType.translucentMovingBlock();
         RANDOM.setSeed(blockState.getSeed(pos));
-        VertexConsumer out = AoConsumer.wrap(pass.buffers.getBuffer(type));
-        Minecraft.getInstance().getBlockRenderer().renderBatched(blockState, pos, loose || allSides ? new View() : level, pass.ps, out, !allSides, RANDOM);
+        VertexConsumer buffer = pass.buffers.getBuffer(type);
+        ShaderPack.tagging(blockState, pos);
+        ShaderPack.tag(buffer);
+        Minecraft.getInstance().getBlockRenderer().renderBatched(blockState, pos, loose || allSides ? new View() : level, pass.ps, AoConsumer.wrap(buffer), !allSides, RANDOM);
+        ShaderPack.untag(buffer);
+        ShaderPack.tagging(null, null);
         pass.used(type);
     }
 

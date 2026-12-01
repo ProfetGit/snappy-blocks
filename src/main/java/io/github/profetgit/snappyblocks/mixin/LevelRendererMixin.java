@@ -24,7 +24,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.phys.Vec3;
 //?} else if >=1.21 {
-/*import io.github.profetgit.snappyblocks.pop.Hidden;
+/*import io.github.profetgit.snappyblocks.burst.Dust;
+import io.github.profetgit.snappyblocks.pop.Hidden;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
@@ -41,7 +42,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 *///?} else {
-/*import io.github.profetgit.snappyblocks.pop.Hidden;
+/*import io.github.profetgit.snappyblocks.burst.Dust;
+import io.github.profetgit.snappyblocks.pop.Hidden;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -215,6 +217,13 @@ public abstract class LevelRendererMixin {
         Bursts.levelEvent(type, pos, data);
     }
 
+    // after the see-through terrain and the particles, before the clouds in the sky: the placing effect's dust
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/client/Options;getCloudsType()Lnet/minecraft/client/CloudStatus;"))
+    private void snappy_blocks$dust(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
+        Matrix4f view, Matrix4f projection, CallbackInfo ci) {
+        Dust.draw(camera);
+    }
+
     // after the entities, before their buffers are flushed: the copies, items in flight and the block-entity pops share vanilla's batches
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
         target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V"))
@@ -277,6 +286,13 @@ public abstract class LevelRendererMixin {
     private void snappy_blocks$event(int type, BlockPos pos, int data, CallbackInfo ci) {
         Probe.levelEvent(type, pos, data);
         Bursts.levelEvent(type, pos, data);
+    }
+
+    // after the see-through terrain and the particles, before the clouds in the sky: the placing effect's dust
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/client/Options;getCloudsType()Lnet/minecraft/client/CloudStatus;"))
+    private void snappy_blocks$dust(PoseStack ps, float partial, long finishNanos, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
+        Matrix4f projection, CallbackInfo ci) {
+        Dust.draw(camera);
     }
 
     // after the entities, before their buffers are flushed: the copies, items in flight and the block-entity pops share vanilla's batches

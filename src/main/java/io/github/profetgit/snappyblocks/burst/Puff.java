@@ -52,6 +52,7 @@ public final class Puff {
 
     static void clear() {
         WAITING.clear();
+        Dust.clear();
     }
 
     public static Effect effect() {
@@ -314,7 +315,7 @@ public final class Puff {
             int life = Dust.wispLife(RANDOM.nextDouble());
             double ahead = 0.04 + 0.2 * RANDOM.nextDouble(), rise = 0.006 + 0.012 * RANDOM.nextDouble();
             Dust.spawn(level, DustArt.Sheet.WISP, (age, out) -> {
-                double r = Dust.radius((double) age / Dust.ringLife()) + ahead * speed;
+                double r = Dust.radius(age / Dust.ringLife()) + ahead * speed;
                 set(out, mid, first, c * r, second, d * r, up, Dust.WISP_HALF * Dust.size() * 0.7 + rise * speed * age);
             }, null, light, rgb, life, RANDOM.nextBoolean());
         }

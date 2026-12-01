@@ -229,11 +229,10 @@ public final class Pulses {
 
     /**
      * Opaque model blocks that the chunk mesh draws whole. Translucent blocks would double their alpha under a copy,
-     * block-entity renderers aren't in the copy, and under a shader pack the per-material blocks change look in the
-     * copy (the same rule as the place pop).
+     * block-entity renderers aren't in the copy, and what the place pop leaves still, this does too.
      */
     static boolean eligible(BlockState s) {
-        return s.canOcclude() && Pops.eligible(s) && !s.hasBlockEntity();
+        return s.canOcclude() && Pops.eligible(s);
     }
 
     /**

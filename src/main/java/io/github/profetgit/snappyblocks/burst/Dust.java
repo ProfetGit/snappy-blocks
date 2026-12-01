@@ -1,33 +1,26 @@
 package io.github.profetgit.snappyblocks.burst;
 
+import io.github.profetgit.snappyblocks.Clock;
 import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.Tune;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-//? if >=1.21.2 {
-import net.minecraft.client.Camera;
-import net.minecraft.client.particle.SingleQuadParticle;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.data.AtlasIds;
-import net.minecraft.resources.Identifier;
-import org.joml.Quaternionf;
-//?} else {
-/*import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Camera;
-import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-*///?}
-//? if >=26.1 {
-import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
-//?} else if >=1.21.2 {
-/*import net.minecraft.client.renderer.state.QuadParticleRenderState;
+//? if >=1.21.2 {
+import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.profetgit.snappyblocks.RenderPass;
+//?} else {
+/*import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 *///?}
 
 /**
@@ -35,6 +28,10 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
  * Poof: small clouds swell round the foot of the block and tear apart. Shockwave: a ring of cloud rolls out along the
  * surface from under the block, with wisps racing on its front. Every motion is a function of age alone, which the
  * settings preview draws from too. A cloud's quad keeps its size, so its pixels do: the frames do the growing.
+ *
+ * <p>The clouds are not particles: the mod keeps them and draws them in the world itself, from the placed block's own
+ * coordinates. Nothing that changes the particle system (particle, wind and performance mods) can move, darken or drop
+ * them.
  */
 public final class Dust {
     public enum Style { OFF, POOF, SHOCKWAVE }
@@ -57,8 +54,13 @@ public final class Dust {
     /** Dust is this share of white, the rest the block's own map colour. */
     private static final double PALE = 0.68;
     private static final int PALE_COLOR = 0xF4EEE2;
+    /** Clouds alive at once, at most: far more than a placement every tick makes. */
+    private static final int CAP = 512;
+    private static final List<Cloud> LIVE = new ArrayList<>();
     /** Clouds made, rings among them (test hooks). */
     public static int made, rings;
+    /** Cloud quads drawn, those drawn with no light at all (test hooks). */
+    public static int drawn, dim;
 
     private Dust() {}
 
@@ -179,7 +181,7 @@ public final class Dust {
     /** How a cloud moves: its position (world) at an age in ticks. */
     @FunctionalInterface
     interface Path {
-        void at(int age, double[] out);
+        void at(double age, double[] out);
     }
 
     /**
@@ -187,253 +189,177 @@ public final class Dust {
      * lit as at {@code lit} (null: where it is).
      */
     static void spawn(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, double[] lit, int rgb, int life, boolean mirrored) {
-        if (!DustArt.ready(sheet)) return;
-        Cloud c = new Cloud(level, sheet, path, flat, life, mirrored);
-        c.lit = lit;
-        c.tint(rgb);
-        Minecraft.getInstance().particleEngine.add(c);
+        if (!DustArt.ready(sheet) || LIVE.size() >= CAP) return;
+        Cloud c = new Cloud(level, sheet, path, flat, lit, rgb, life, mirrored);
+        path.at(0, c.at);
+        c.relight();
+        LIVE.add(c);
         made++;
         if (sheet == DustArt.Sheet.RING) rings++;
     }
 
-    private static double[] start(Path p) {
-        double[] out = new double[3];
-        p.at(0, out);
-        return out;
+    static void clear() {
+        LIVE.clear();
+    }
+
+    /** Clouds alive now (test hook). */
+    public static int active() {
+        return LIVE.size();
+    }
+
+    /** One cloud's quad, ready to be written: its corners relative to the camera, in the order that faces it. */
+    private static final class Quad {
+        final float[] x = new float[4], y = new float[4], z = new float[4], u = new float[4], v = new float[4];
+        float r, g, b, a;
+        int light;
+
+        /**
+         * Winds the quad round to face the camera (at the origin). One winding only: both would double the opacity where
+         * nothing is culled. Worked out from the corners, since the camera's turn points the other way before 1.21.
+         */
+        void face(float cx, float cy, float cz) {
+            float ax = x[1] - x[0], ay = y[1] - y[0], az = z[1] - z[0], bx = x[2] - x[0], by = y[2] - y[0], bz = z[2] - z[0];
+            if ((ay * bz - az * by) * cx + (az * bx - ax * bz) * cy + (ax * by - ay * bx) * cz <= 0) return;
+            for (float[] a4 : new float[][] {x, y, z, u, v}) {
+                float swap = a4[1];
+                a4[1] = a4[3];
+                a4[3] = swap;
+            }
+        }
+    }
+
+    private static final class Cloud {
+        final ClientLevel level;
+        final DustArt.Sheet sheet;
+        final Path path;
+        final Quaternionf lie;
+        final double[] lit;
+        final int rgb, life;
+        final boolean mirrored;
+        final double born = Clock.now();
+        final double[] at = new double[3];
+        private int light = -1;
+
+        Cloud(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, double[] lit, int rgb, int life, boolean mirrored) {
+            this.level = level;
+            this.sheet = sheet;
+            this.path = path;
+            this.lie = flat == null ? null : new Quaternionf().rotationTo(0, 0, 1, (float) flat[0], (float) flat[1], (float) flat[2]);
+            this.lit = lit;
+            this.rgb = rgb;
+            this.life = life;
+            this.mirrored = mirrored;
+        }
+
+        // The ring's own spot is inside the block it came from, which is dark, so it is lit at {@code lit}; the others
+        // where they are. A spot inside a solid block (the next block, when building fast) keeps the light it had.
+        void relight() {
+            double[] p = lit != null ? lit : at;
+            BlockPos pos = BlockPos.containing(p[0], p[1], p[2]);
+            if (!level.hasChunkAt(pos)) {
+                light = Math.max(0, light);
+            } else if (light < 0 || !level.getBlockState(pos).canOcclude()) {
+//? if >=26.2 {
+                light = net.minecraft.util.LightCoordsUtil.getLightCoords(level, pos);
+//?} else if >=26.1 {
+                /*light = net.minecraft.client.renderer.LevelRenderer.getLightCoords(level, pos);
+*///?} else {
+                /*light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos);
+*///?}
+            }
+        }
+
+        /** The quad at {@code age} ticks. Motion is smooth; the frame and the opacity step with the ticks. */
+        Quad quad(double age, Vec3 cam, Quaternionf facing) {
+            path.at(age, at);
+            relight();
+            if (light == 0) dim++;
+            drawn++;
+            Quad q = new Quad();
+            q.light = light;
+            double step = (double) Mth.floor(age) / life;
+            int frame = sheet.frame(step);
+            q.a = alpha(sheet, step);
+            q.r = (rgb >> 16 & 255) / 255f;
+            q.g = (rgb >> 8 & 255) / 255f;
+            q.b = (rgb & 255) / 255f;
+            float u0 = (float) (mirrored ? frame + 1 : frame) / sheet.frames, u1 = (float) (mirrored ? frame : frame + 1) / sheet.frames;
+            float cx = (float) (at[0] - cam.x), cy = (float) (at[1] - cam.y), cz = (float) (at[2] - cam.z);
+            Quaternionf turn = lie != null ? lie : facing;
+            float h = (float) half(sheet);
+            for (int i = 0; i < 4; i++) {
+                int[] c = CORNERS[i];
+                Vector3f p = new Vector3f(c[0], c[1], 0).rotate(turn).mul(h).add(cx, cy, cz);
+                q.x[i] = p.x;
+                q.y[i] = p.y;
+                q.z[i] = p.z;
+                q.u[i] = c[0] > 0 ? u1 : u0;
+                q.v[i] = c[1] > 0 ? 0 : 1;
+            }
+            q.face(cx, cy, cz);
+            return q;
+        }
+    }
+
+    private static final int[][] CORNERS = {{1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+
+    /** Drops finished clouds, and those of a level that is gone; the live one's age, or -1. */
+    private static double age(Cloud c, double now) {
+        double age = now - c.born;
+        return c.level != Minecraft.getInstance().level || age >= c.life ? -1 : Math.max(0, age);
     }
 
 //? if >=1.21.2 {
-    private static final class Cloud extends SingleQuadParticle {
-        private final DustArt.Sheet sheet;
-        private final Path path;
-        private final Quaternionf lie;
-        private final boolean mirrored;
-        private final double[] now = new double[3];
-        private int frame;
-        private double[] lit;
-
-        Cloud(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, int life, boolean mirrored) {
-            this(level, sheet, path, flat, life, mirrored, start(path));
-        }
-
-        private Cloud(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, int life, boolean mirrored, double[] at) {
-            super(level, at[0], at[1], at[2], placeholder());
-            this.sheet = sheet;
-            this.path = path;
-            this.lie = flat == null ? null : new Quaternionf().rotationTo(0, 0, 1, (float) flat[0], (float) flat[1], (float) flat[2]);
-            this.mirrored = mirrored;
-            this.lifetime = life;
-            this.hasPhysics = false;
-            this.quadSize = (float) half(sheet);
-            this.alpha = Dust.alpha(sheet, 0);
-        }
-
-        void tint(int rgb) {
-            this.setColor((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
-        }
-
-        @Override
-        public void tick() {
-            this.xo = this.x;
-            this.yo = this.y;
-            this.zo = this.z;
-            if (++this.age >= this.lifetime) {
-                this.remove();
-                return;
+    /** With the block copies: each cloud is submitted as the game's own see-through geometry, which it sorts and draws. */
+    static void submit(RenderPass pass) {
+        if (LIVE.isEmpty() || pass.camera == null) return;
+        double now = Clock.now();
+        PoseStack ps = pass.ps;
+        for (Iterator<Cloud> it = LIVE.iterator(); it.hasNext(); ) {
+            Cloud c = it.next();
+            double age = age(c, now);
+            if (age < 0) {
+                it.remove();
+                continue;
             }
-            path.at(this.age, now);
-            this.setPos(now[0], now[1], now[2]);
-            double u = (double) this.age / this.lifetime;
-            this.frame = sheet.frame(u);
-            this.alpha = Dust.alpha(sheet, u);
-        }
-
-//? if >=26.1 {
-        @Override
-        public void extract(QuadParticleRenderState out, Camera camera, float partialTick) {
-            if (lie == null) super.extract(out, camera, partialTick);
-            else this.extractRotatedQuad(out, camera, lie, partialTick);
-        }
-//?} else {
-        /*@Override
-        public void extract(QuadParticleRenderState out, Camera camera, float partialTick) {
-            if (lie == null) super.extract(out, camera, partialTick);
-            else this.extractRotatedQuad(out, camera, lie, partialTick);
-        }
-*///?}
-
-//? if >=26.1 {
-        @Override
-        protected int getLightCoords(float partialTick) {
-//?} else {
-        /*@Override
-        protected int getLightColor(float partialTick) {
-*///?}
-            if (lit == null) {
-//? if >=26.1 {
-                return super.getLightCoords(partialTick);
-//?} else {
-                /*return super.getLightColor(partialTick);
-*///?}
-            }
-            // the ring's own spot is inside the block it came from, which is dark
-            double ox = this.x, oy = this.y, oz = this.z;
-            this.x = lit[0];
-            this.y = lit[1];
-            this.z = lit[2];
-//? if >=26.1 {
-            int light = super.getLightCoords(partialTick);
-//?} else {
-            /*int light = super.getLightColor(partialTick);
-*///?}
-            this.x = ox;
-            this.y = oy;
-            this.z = oz;
-            return light;
-        }
-
-        @Override
-        protected float getU0() {
-            return (float) (mirrored ? frame + 1 : frame) / sheet.frames;
-        }
-
-        @Override
-        protected float getU1() {
-            return (float) (mirrored ? frame : frame + 1) / sheet.frames;
-        }
-
-        @Override
-        protected float getV0() {
-            return 0;
-        }
-
-        @Override
-        protected float getV1() {
-            return 1;
-        }
-
-        @Override
-        protected SingleQuadParticle.Layer getLayer() {
-            return LAYERS[sheet.ordinal()];
-        }
-    }
-
-    private static final SingleQuadParticle.Layer[] LAYERS = layers();
-
-    private static SingleQuadParticle.Layer[] layers() {
-        DustArt.Sheet[] sheets = DustArt.Sheet.values();
-        SingleQuadParticle.Layer[] out = new SingleQuadParticle.Layer[sheets.length];
-        for (int i = 0; i < sheets.length; i++) {
-//? if >=26.3 {
-            out[i] = new SingleQuadParticle.Layer(true, DustArt.id(sheets[i]), RenderPipelines.TRANSLUCENT_PARTICLE, RenderPipelines.OIT_PARTICLE);
-//?} else {
-            /*out[i] = new SingleQuadParticle.Layer(true, DustArt.id(sheets[i]), RenderPipelines.TRANSLUCENT_PARTICLE);
-*///?}
-        }
-        return out;
-    }
-
-    /** A particle needs an atlas sprite to be born with; the cloud's own texture coordinates replace it. */
-    private static TextureAtlasSprite placeholder() {
-        return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(Identifier.parse("minecraft:generic_0"));
-    }
-//?} else {
-    /*// Before 1.21.2 vanilla draws only its own particle sheets, so a cloud draws itself (the CUSTOM type) with the
-    // text render type: a lit, see-through textured quad
-    private static final class Cloud extends Particle {
-        private final DustArt.Sheet sheet;
-        private final Path path;
-        private final Quaternionf lie;
-        private final boolean mirrored;
-        private final double[] now = new double[3];
-        private int frame;
-        private double[] lit;
-
-        Cloud(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, int life, boolean mirrored) {
-            this(level, sheet, path, flat, life, mirrored, start(path));
-        }
-
-        private Cloud(ClientLevel level, DustArt.Sheet sheet, Path path, double[] flat, int life, boolean mirrored, double[] at) {
-            super(level, at[0], at[1], at[2]);
-            this.sheet = sheet;
-            this.path = path;
-            this.lie = flat == null ? null : new Quaternionf().rotationTo(0, 0, 1, (float) flat[0], (float) flat[1], (float) flat[2]);
-            this.mirrored = mirrored;
-            this.lifetime = life;
-            this.hasPhysics = false;
-            this.alpha = Dust.alpha(sheet, 0);
-        }
-
-        void tint(int rgb) {
-            this.setColor((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
-        }
-
-        @Override
-        public void tick() {
-            this.xo = this.x;
-            this.yo = this.y;
-            this.zo = this.z;
-            if (++this.age >= this.lifetime) {
-                this.remove();
-                return;
-            }
-            path.at(this.age, now);
-            this.setPos(now[0], now[1], now[2]);
-            double u = (double) this.age / this.lifetime;
-            this.frame = sheet.frame(u);
-            this.alpha = Dust.alpha(sheet, u);
-        }
-
-        @Override
-        public void render(VertexConsumer ignored, Camera camera, float partialTick) {
-            Vec3 cam = camera.getPosition();
-            float px = (float) (Mth.lerp(partialTick, this.xo, this.x) - cam.x), py = (float) (Mth.lerp(partialTick, this.yo, this.y) - cam.y),
-                pz = (float) (Mth.lerp(partialTick, this.zo, this.z) - cam.z);
-            Quaternionf q = lie != null ? lie : camera.rotation();
-            float h = (float) half(sheet);
-            float u0 = (float) (mirrored ? frame + 1 : frame) / sheet.frames, u1 = (float) (mirrored ? frame : frame + 1) / sheet.frames;
-            int light = this.getLightColor(partialTick);
-            RenderType type = RenderType.text(DustArt.id(sheet));
-            MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-            VertexConsumer out = buffers.getBuffer(type);
-            // both windings: the one facing the camera survives culling
-            int[][] corners = {{1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
-            for (int pass = 0; pass < 2; pass++) {
+            Quad q = c.quad(age, pass.cam, pass.camera.orientation);
+            // the pose stands at the cloud's centre, which is what see-through submits are ordered by
+            float cx = (q.x[0] + q.x[2]) / 2, cy = (q.y[0] + q.y[2]) / 2, cz = (q.z[0] + q.z[2]) / 2;
+            ps.pushPose();
+            ps.translate(cx, cy, cz);
+            pass.collector.submitCustomGeometry(ps, net.minecraft.client.renderer.rendertype.RenderTypes.text(DustArt.id(c.sheet)), (pose, out) -> {
                 for (int i = 0; i < 4; i++) {
-                    int[] c = corners[pass == 0 ? i : 3 - i];
-                    Vector3f p = new Vector3f(c[0], c[1], 0).rotate(q).mul(h).add(px, py, pz);
-                    vertex(out, p, c[0] > 0 ? u1 : u0, c[1] > 0 ? 0 : 1, light);
+                    out.addVertex(pose, q.x[i] - cx, q.y[i] - cy, q.z[i] - cz).setColor(q.r, q.g, q.b, q.a).setUv(q.u[i], q.v[i]).setLight(q.light);
                 }
+            });
+            ps.popPose();
+        }
+    }
+//?} else {
+    /*// Before 1.21.2: after the see-through terrain (LevelRendererMixin), where the game's model view holds the camera's turn
+    public static void draw(Camera camera) {
+        if (LIVE.isEmpty()) return;
+        double now = Clock.now();
+        Vec3 cam = camera.getPosition();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        for (Iterator<Cloud> it = LIVE.iterator(); it.hasNext(); ) {
+            Cloud c = it.next();
+            double age = age(c, now);
+            if (age < 0) {
+                it.remove();
+                continue;
+            }
+            Quad q = c.quad(age, cam, camera.rotation());
+            RenderType type = RenderType.text(DustArt.id(c.sheet));
+            VertexConsumer out = buffers.getBuffer(type);
+            for (int i = 0; i < 4; i++) {
+//? if >=1.21 {
+                out.addVertex(q.x[i], q.y[i], q.z[i]).setColor(q.r, q.g, q.b, q.a).setUv(q.u[i], q.v[i]).setLight(q.light);
+//?} else {
+                /^out.vertex(q.x[i], q.y[i], q.z[i]).color(q.r, q.g, q.b, q.a).uv(q.u[i], q.v[i]).uv2(q.light).endVertex();
+^///?}
             }
             buffers.endBatch(type);
-        }
-
-        @Override
-        protected int getLightColor(float partialTick) {
-            if (lit == null) return super.getLightColor(partialTick);
-            // the ring's own spot is inside the block it came from, which is dark
-            double ox = this.x, oy = this.y, oz = this.z;
-            this.x = lit[0];
-            this.y = lit[1];
-            this.z = lit[2];
-            int light = super.getLightColor(partialTick);
-            this.x = ox;
-            this.y = oy;
-            this.z = oz;
-            return light;
-        }
-
-        private void vertex(VertexConsumer out, Vector3f p, float u, float v, int light) {
-//? if >=1.21 {
-            out.addVertex(p.x, p.y, p.z).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setUv(u, v).setLight(light);
-//?} else {
-            /^out.vertex(p.x, p.y, p.z).color(this.rCol, this.gCol, this.bCol, this.alpha).uv(u, v).uv2(light).endVertex();
-^///?}
-        }
-
-        @Override
-        public ParticleRenderType getRenderType() {
-            return ParticleRenderType.CUSTOM;
         }
     }
 *///?}

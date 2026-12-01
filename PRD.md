@@ -109,10 +109,10 @@ Blocks that can't take the hide path:
 - The bulge is the fallback: a copy at ≥ 1.002 scale with a polygon offset, drawn only within 24 blocks.
 - Translucent blocks (glass, ice, slime, honey) take the hide path or no pop at all: a copy laid over them doubles
   their alpha.
-- While a shader pack is on, blocks that don't occlude or that emit light (glass, leaves, torches, glowstone) are placed
-  without a pop: the copy is drawn with the pack's moving-block program, and these blocks change look when the terrain
-  mesh takes over (measured 2026-10-29 with Complementary: worst tile step leaves 41, glowstone 21, glass 18; opaque
-  blocks 2-9 against a noise floor of 7).
+- While a shader pack is on, blocks that emit light (torches, glowstone) and walk-through blocks (plants) are placed
+  without a pop: the copy is drawn with the pack's moving-block program and changes look or sway when the terrain mesh
+  takes over (1.20.1 glowstone worst tile step 56-69, 2026-11-30). Glass, leaves, panes and the like pop (2026-11-30,
+  Complementary: worst step about 3-22 on 1.20.1/1.21.1, up to ~40 for stained glass and tinted glass on 26.3).
 - Blocks drawn only by a block-entity renderer, with an empty block model (chest, banner, skull, shulker box), pop
   through a scaled renderer pose: the full 70-104-100 curve, nothing hidden, no hand-off.
 - Meshed blocks that have a block entity but no renderer (furnace, barrel, hopper) take the hide path.

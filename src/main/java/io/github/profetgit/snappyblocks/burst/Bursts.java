@@ -562,6 +562,9 @@ public final class Bursts {
         try {
             update();
             Puff.update();
+//? if >=1.21.2 {
+            Dust.submit(pass);
+//?}
             if (BURSTS.isEmpty()) return;
             PoseStack ps = pass.ps;
             Vec3 cam = pass.cam;

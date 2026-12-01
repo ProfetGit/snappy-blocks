@@ -68,7 +68,9 @@ public final class ShaderPack {
         }
     }
 
-    private static MethodHandle stateIds, idOf, beginBlock;
+    private static MethodHandle stateIds, idOf, beginBlock, endBlock;
+    /** Iris up to 1.7 takes the id and render type as shorts. */
+    private static boolean shortIds;
     private static Class<?> sensitive;
     private static boolean tagTried;
     private static BlockState tagState;
@@ -97,17 +99,36 @@ public final class ShaderPack {
                     .bindTo(w.getField("INSTANCE").get(null));
                 idOf = l.findVirtual(Class.forName("it.unimi.dsi.fastutil.objects.Object2IntFunction"), "getOrDefault", MethodType.methodType(int.class, Object.class, int.class));
                 sensitive = Class.forName("net.irisshaders.iris.vertices.BlockSensitiveBufferBuilder");
-                beginBlock = l.findVirtual(sensitive, "beginBlock", MethodType.methodType(void.class, int.class, byte.class, byte.class, int.class, int.class, int.class));
+                endBlock = l.findVirtual(sensitive, "endBlock", MethodType.methodType(void.class));
+                try {
+                    beginBlock = l.findVirtual(sensitive, "beginBlock", MethodType.methodType(void.class, int.class, byte.class, byte.class, int.class, int.class, int.class));
+                } catch (NoSuchMethodException old) {
+                    shortIds = true;
+                    beginBlock = l.findVirtual(sensitive, "beginBlock", MethodType.methodType(void.class, short.class, short.class, int.class, int.class, int.class));
+                }
             }
             if (beginBlock == null || !sensitive.isInstance(vc)) return;
             Object ids = stateIds.invoke();
             if (ids == null) return;
             int id = (int) idOf.invoke(ids, tagState, -1);
             if (id < 0) return;
-            beginBlock.invoke(vc, id, (byte) 0, (byte) tagState.getLightEmission(), tagPos.getX() & 15, tagPos.getY() & 15, tagPos.getZ() & 15);
+            int x = tagPos.getX() & 15, y = tagPos.getY() & 15, z = tagPos.getZ() & 15;
+            if (shortIds) beginBlock.invoke(vc, (short) id, (short) -1, x, y, z);
+            else beginBlock.invoke(vc, id, (byte) 0, (byte) tagState.getLightEmission(), x, y, z);
         } catch (Throwable t) {
             beginBlock = null;
             SnappyBlocks.LOG.warn("Snappy Blocks: can't give block copies their shader-pack id ({})", t.toString());
+        }
+    }
+
+    /** Takes the id off a buffer that other things are drawn into after the copy. */
+    public static void untag(VertexConsumer vc) {
+        if (beginBlock == null || endBlock == null || !active() || !sensitive.isInstance(vc)) return;
+        try {
+            endBlock.invoke(vc);
+        } catch (Throwable t) {
+            endBlock = null;
+            SnappyBlocks.LOG.warn("Snappy Blocks: can't take the shader-pack id off a buffer ({})", t.toString());
         }
     }
 

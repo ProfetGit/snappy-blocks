@@ -30,6 +30,13 @@ final class ParticleScenes {
             new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5, 0), Direction.UP, on, false));
     }
 
+    /** How many particles the game's particle system holds (newer versions list them by group: "SQ 3 T 0"). */
+    private static int particles(Minecraft mc) {
+        int sum = 0;
+        for (String word : mc.particleEngine.countParticles().split("[^0-9]+")) if (!word.isEmpty()) sum += Integer.parseInt(word);
+        return sum;
+    }
+
     static void add(Script s) {
         int[] base = new int[4];
         s.server(srv -> {
@@ -106,6 +113,114 @@ final class ParticleScenes {
                 });
         }
 
+        // fast building: the next block lands where the last one's dust takes its light from, and no cloud may turn black
+        for (String effect : new String[] {"poof", "shockwave"}) {
+            s.server(srv -> {
+                Scenarios.clearArea(srv);
+                cmd(srv, "item replace entity @p hotbar.3 with minecraft:sandstone 16");
+            }).waitTicks(20).run(mc -> {
+                Config.get().placeEffect = effect;
+                TestCompat.selectSlot(mc.player, 3);
+                base[0] = Dust.dim;
+                base[1] = Dust.made;
+                base[2] = Dust.drawn;
+                SelfTest.startCapture("stack-" + effect, 60);
+            });
+            for (int i = 0; i < 3; i++) {
+                int y = Y - 1 + i;
+                s.waitTicks(4).run(mc -> place(mc, new BlockPos(0, y, 0)));
+            }
+            s.waitTicks(24).check("stack_" + effect, mc -> {
+                SelfTest.stopCapture();
+                Config.get().placeEffect = "off";
+                int dim = Dust.dim - base[0], clouds = Dust.made - base[1], quads = Dust.drawn - base[2];
+                SnappyBlocks.LOG.info("[selftest] particles: stacked {}: {} clouds, {} drawn, {} of them unlit, {} left", effect, clouds, quads, dim, Dust.active());
+                if (clouds < 8) return "only " + clouds + " clouds";
+                if (quads < clouds * 3) return "the clouds were drawn only " + quads + " times";
+                if (Dust.active() > 0) return Dust.active() + " clouds never ended";
+                return dim == 0 ? null : "clouds drawn black " + dim + " times";
+            });
+        }
+
+        // a wall built as fast as the hand allows, close up: dust born among blocks that are already there is lit too
+        for (String effect : new String[] {"poof", "shockwave"}) {
+            s.server(srv -> {
+                Scenarios.clearArea(srv);
+                cmd(srv, "item replace entity @p hotbar.3 with minecraft:sandstone 32");
+            }).waitTicks(20).run(mc -> {
+                Config.get().placeEffect = effect;
+                TestCompat.selectSlot(mc.player, 3);
+                base[0] = Dust.dim;
+                base[1] = Dust.made;
+                SelfTest.startCapture("wall-" + effect, 70);
+            });
+            for (int[] at : new int[][] {{-1, 0, 1}, {1, 0, 1}, {0, 0, 1}, {-1, 1, 1}, {1, 1, 1}, {0, 1, 1}, {0, 0, 0}, {-1, 0, 0}, {1, 0, 0}}) {
+                int x = at[0], y = Y - 1 + at[1], z = at[2];
+                s.waitTicks(1).run(mc -> place(mc, new BlockPos(x, y, z)));
+            }
+            s.waitTicks(24).check("wall_" + effect, mc -> {
+                SelfTest.stopCapture();
+                Config.get().placeEffect = "off";
+                int dim = Dust.dim - base[0], clouds = Dust.made - base[1];
+                SnappyBlocks.LOG.info("[selftest] particles: wall {}: {} clouds, drawn unlit {} times", effect, clouds, dim);
+                if (clouds < 8) return "only " + clouds + " clouds";
+                return dim == 0 ? null : "clouds drawn black " + dim + " times";
+            });
+        }
+
+        // the dust is the mod's own: placing with it gives the game's particle system nothing it could move or drop
+        for (String effect : new String[] {"off", "shockwave"}) {
+            s.server(srv -> {
+                Scenarios.clearArea(srv);
+                cmd(srv, "fill -3 " + (Y + 1) + " 1 -1 " + (Y + 1) + " 1 minecraft:oak_planks");
+                cmd(srv, "item replace entity @p hotbar.3 with minecraft:oak_planks 16");
+                cmd(srv, "tp @p 1.8 " + Y + " -1.6 32 8");
+            }).waitTicks(40).run(mc -> {
+                Config c = Config.get();
+                c.placeEffect = effect;
+                c.chips = false;
+                TestCompat.selectSlot(mc.player, 3);
+                base[0] = Dust.drawn;
+                base[3] = particles(mc);
+                if (!effect.equals("off")) SelfTest.startCapture("side", 60);
+            }).waitTicks(2).run(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(new Vec3(0, Y + 1.5, 1.5), Direction.EAST, new BlockPos(-1, Y + 1, 1), false)))
+                .waitTicks(5).check("own_" + effect, mc -> {
+                    int quads = Dust.drawn - base[0], extra = particles(mc) - base[3];
+                    SnappyBlocks.LOG.info("[selftest] particles: side placement, {}: {} dust quads, {} more game particles", effect, quads, extra);
+                    if (mc.level.getBlockState(new BlockPos(0, Y + 1, 1)).isAir()) return "not placed against the side";
+                    if (extra > 0) return extra + " game particles for a placement";
+                    return (quads > 0) == !effect.equals("off") ? null : quads + " dust quads";
+                }).waitTicks(20).run(mc -> {
+                    SelfTest.stopCapture();
+                    Config c = Config.get();
+                    c.placeEffect = "off";
+                    c.chips = true;
+                });
+        }
+        s.server(srv -> cmd(srv, "tp @p 0.5 " + Y + " -2.6 0 36")).waitTicks(10);
+
+        // frames only: dust over water and in front of glass must be layered like anything else see-through
+        s.server(srv -> {
+            Scenarios.clearArea(srv);
+            cmd(srv, "fill -3 " + (Y - 1) + " 1 3 " + (Y - 1) + " 4 minecraft:water");
+            cmd(srv, "fill -3 " + (Y - 2) + " 1 3 " + (Y - 2) + " 4 minecraft:sand");
+            cmd(srv, "fill -3 " + Y + " 3 3 " + (Y + 1) + " 3 minecraft:light_blue_stained_glass");
+            cmd(srv, "item replace entity @p hotbar.3 with minecraft:sandstone 16");
+        }).waitTicks(60).run(mc -> {
+            Config.get().placeEffect = "shockwave";
+            TestCompat.selectSlot(mc.player, 3);
+            base[0] = Dust.drawn;
+            SelfTest.startCapture("wet", 60);
+        }).waitTicks(4).run(mc -> place(mc, new BlockPos(0, Y - 1, 0))).waitTicks(24).check("over_water", mc -> {
+            SelfTest.stopCapture();
+            Config.get().placeEffect = "off";
+            return Dust.drawn > base[0] ? null : "no dust drawn beside water";
+        }).server(srv -> {
+            cmd(srv, "fill -3 " + (Y - 1) + " 1 3 " + (Y - 1) + " 4 minecraft:smooth_stone");
+            Scenarios.clearArea(srv);
+        }).waitTicks(10);
+
         // the strength slider: more pieces, more clouds
         s.run(mc -> {
             Config c = Config.get();
@@ -160,6 +275,38 @@ final class ParticleScenes {
                 return (drawn > 0) == cubes ? null : drawn + " cubes drawn with 3D " + (cubes ? "on" : "off");
             });
         }
+
+        // a two-high tunnel: chips that fly into the roof come back down
+        for (String look : new String[] {"flat", "cubes"}) {
+            s.server(srv -> {
+                Scenarios.clearArea(srv);
+                cmd(srv, "fill -3 " + (Y + 2) + " -4 3 " + (Y + 2) + " 2 minecraft:smooth_stone");
+                cmd(srv, "fill -1 " + (Y + 1) + " 0 1 " + (Y + 1) + " 0 minecraft:stone");
+                cmd(srv, "tp @p 0.5 " + Y + " -2.6 0 0");
+            }).waitTicks(30).run(mc -> {
+                Config.get().cubes = look.equals("cubes");
+                base[0] = Chip.roofed;
+                base[1] = Chip.hung;
+                base[2] = Bursts.chipsMade;
+                SelfTest.startCapture("roof-" + look, 120);
+            });
+            for (int x = -1; x <= 1; x++) {
+                int at = x;
+                s.server(srv -> cmd(srv, "setblock " + at + " " + (Y + 1) + " 0 minecraft:air destroy")).waitTicks(7);
+            }
+            s.waitTicks(40).check("roof_" + look, mc -> {
+                SelfTest.stopCapture();
+                int roofed = Chip.roofed - base[0], hung = Chip.hung - base[1], chips = Bursts.chipsMade - base[2];
+                SnappyBlocks.LOG.info("[selftest] particles: tunnel ({}): {} chips, {} met the roof, {} hung there", look, chips, roofed, hung);
+                if (roofed == 0) return "no chip met the roof";
+                return hung == 0 ? null : hung + " of " + chips + " chips hung from the roof";
+            });
+        }
+        s.server(srv -> {
+            Scenarios.clearArea(srv);
+            cmd(srv, "fill -3 " + (Y + 2) + " -4 3 " + (Y + 2) + " 2 minecraft:air");
+            cmd(srv, "tp @p 0.5 " + Y + " -2.6 0 36");
+        }).waitTicks(10);
 
         // the worst case: 60 blocks at once, vanilla's 3,800 crumbs and a burst's chips, all cubes
         long[] cost = new long[1];

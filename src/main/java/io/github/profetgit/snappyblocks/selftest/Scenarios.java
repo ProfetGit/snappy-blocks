@@ -215,7 +215,12 @@ final class Scenarios {
         }
     }
 
-    static final String[] ITEMS = {"stone", "oak_planks", "glass", "dirt", "cobblestone", "oak_log", "bricks", "oak_leaves", "glowstone", "white_wool"};
+    /** The blocks the pop scene places (var `items`: ids joined by +). */
+    static final String[] ITEMS = items(System.getProperty("snappy_blocks.selftest.items", ""));
+
+    private static String[] items(String named) {
+        return (named.isEmpty() ? "stone+oak_planks+glass+dirt+cobblestone+oak_log+bricks+oak_leaves+glowstone+white_wool" : named).split("[+]");
+    }
 
     /** One round: a 5x3 floor layer, a layer on top, a side column on the east, torches on the west wall. */
     static List<Place> round(int seed) {

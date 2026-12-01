@@ -21,6 +21,7 @@
     "MovingBlockFeatureRendererMixin",
     "MovingBlockFeatureRendererNeoForgeMixin",
     "MultiPlayerGameModeMixin",
+    "ParticleMixin",
     "RenderTypeFeatureRendererMixin",
     "RenderRegionCacheMixin",
     "RenderRegionCacheNeoForgeMixin",

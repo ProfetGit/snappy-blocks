@@ -32,6 +32,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -258,7 +259,7 @@ public final class Pops {
         BlockEntity be = mc.level == null ? null : mc.level.getBlockEntity(pos);
         boolean renderer = be != null && mc.getBlockEntityRenderDispatcher().getRenderer(be) != null;
         boolean quads = hasQuads(s);
-        if (!renderer) return quads && (!ShaderPack.active() || s.canOcclude() && s.getLightEmission() == 0) ? Kind.MESH : Kind.NONE;
+        if (!renderer) return quads && !stillInPack(s) ? Kind.MESH : Kind.NONE;
         return quads ? Kind.NONE : Kind.ENTITY;
     }
 
@@ -299,15 +300,18 @@ public final class Pops {
         return any;
     }
 
-    /**
-     * Model blocks without a block entity. Under a shader pack the copy is drawn with the moving-block program, so blocks
-     * a pack treats per material (waving leaves and plants, emissive, translucent) would change look at the hand-off:
-     * those are placed without a pop there (M1 measurement 2026-10-29, Complementary: leaves 41, glowstone 21, glass 18
-     * against 2-9 for opaque blocks).
-     */
+    /** Model blocks without a block entity that can pop with the shader pack in use, if any. */
     public static boolean eligible(BlockState s) {
-        if (s.getRenderShape() != RenderShape.MODEL || s.hasBlockEntity()) return false;
-        return !ShaderPack.active() || s.canOcclude() && s.getLightEmission() == 0;
+        return s.getRenderShape() == RenderShape.MODEL && !s.hasBlockEntity() && !stillInPack(s);
+    }
+
+    /**
+     * Placed without a pop under a shader pack: glowing blocks, whose copy looks different from the chunk mesh, and
+     * walk-through ones (plants), which a pack sways. Glass, leaves and other see-through solids pop.
+     */
+    private static boolean stillInPack(BlockState s) {
+        return ShaderPack.active() && (s.getLightEmission() > 0
+            || !s.canOcclude() && s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty());
     }
 
     private static final int LOCAL = 0, REMOTE = 1, REGROW = 2;

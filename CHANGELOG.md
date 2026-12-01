@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.68 — 2026-12-01
+
+- Break chips no longer hang from ceilings and spin there when you mine under a roof. ([#43](https://github.com/ProfetGit/snappy-blocks/issues/43))
+- The shockwave and poof clouds no longer turn black, for example with Particle Core or when placing blocks quickly. Snappy Blocks now draws them itself instead of handing them to the game's particle system. ([#46](https://github.com/ProfetGit/snappy-blocks/issues/46))
+- With a shader pack on, glass, stained glass, panes, leaves and ice now animate like other blocks. Glowing blocks and plants still appear without the animation.
+
 ## 0.0.65 — 2026-11-30
 
 - Fixed a crash with ItemPhysic as soon as an item lay on the ground. ([#29](https://github.com/ProfetGit/snappy-blocks/issues/29))

@@ -77,6 +77,9 @@ public final class Chip extends TerrainParticle {
     public static final float FADE_TICKS = 6;
     /** Bounces made (test hook). */
     public static int bounced;
+    /** Chips that met a ceiling, and chips that then stayed in the air for 5 ticks (test hooks). */
+    public static int roofed, hung;
+    private int still;
 
     private Material material = Material.PLAIN;
     private int bounces;
@@ -103,6 +106,10 @@ public final class Chip extends TerrainParticle {
         double fall = this.yd - 0.04 * this.gravity;
         boolean was = this.onGround;
         super.tick();
+        if (!this.onGround && this.y == this.yo && !this.removed) {
+            if (++still == 1) roofed++;
+            if (still == 5) hung++;
+        } else still = 0;
         if (!was && this.onGround) {
             double up = bounce(material, fall, bounces);
             if (up > 0) {
