@@ -75,6 +75,8 @@ public final class Chip extends TerrainParticle {
     /** A chip of factor 1 has this half size (blocks): the middle of vanilla's own 0.05 to 0.1. */
     public static final float BASE = 0.075f;
     public static final float FADE_TICKS = 6;
+    /** Closer to a ceiling than this (blocks), a rising chip counts as touching it: above vanilla's 1e-5 stop limit. */
+    static final double CEILING_GAP = 2.0E-5;
     /** Bounces made (test hook). */
     public static int bounced;
 
@@ -119,6 +121,19 @@ public final class Chip extends TerrainParticle {
         this.oRoll = this.roll;
         if (!this.onGround) this.roll += this.spin;
         else this.roll = rest(this.roll);
+    }
+
+    /**
+     * Vanilla stops a particle for good once a move is blocked all the way up or down. A chip flung up against a
+     * ceiling it already touches would then hang there, spinning, for the rest of its life, so it drops away instead.
+     */
+    @Override
+    public void move(double x, double y, double z) {
+        if (y > 0 && this.hasPhysics && !this.level.noCollision(this.getBoundingBox().move(0, CEILING_GAP, 0))) {
+            y = 0;
+            this.yd = 0;
+        }
+        super.move(x, y, z);
     }
 
     /** A landed flat chip turns square to the floor, half the way each tick. */
