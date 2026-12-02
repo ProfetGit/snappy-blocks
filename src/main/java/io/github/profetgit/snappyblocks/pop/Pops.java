@@ -387,7 +387,10 @@ public final class Pops {
     }
 
     public static void remesh(BlockPos b) {
-        Minecraft.getInstance().levelExtractor.setBlocksDirty(b.getX(), b.getY(), b.getZ(), b.getX(), b.getY(), b.getZ());
+        // vanilla also rebuilds the sections that touch the block; Sodium and its relatives rebuild exactly the area
+        // asked for, so a neighbour across a section edge would keep its face towards a hidden block culled (a hole)
+        int r = Compat.meshReplaced ? 1 : 0;
+        Minecraft.getInstance().levelExtractor.setBlocksDirty(b.getX() - r, b.getY() - r, b.getZ() - r, b.getX() + r, b.getY() + r, b.getZ() + r);
     }
 
     private static void cancel(Pop p) {

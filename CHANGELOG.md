@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.72
+
+- Fixed seeing through the world: with Sodium, mining with the Shake animation (or placing and breaking next to a chunk edge) could leave a see-through gap beside the block.
+- On Fabric 26.x, a bursting or twirling block now keeps the exact colour and light of the block that stood there, also with shaders.
+
 ## 0.0.69
 
 - The game's own block crumbs (from breaking, mining, running and falling) now shrink away instead of blinking out, flat or as 3D cubes.

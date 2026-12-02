@@ -10,6 +10,7 @@ import io.github.profetgit.snappyblocks.burst.Break;
 import io.github.profetgit.snappyblocks.burst.Bursts;
 import io.github.profetgit.snappyblocks.pop.Hidden;
 import io.github.profetgit.snappyblocks.burst.Chip;
+import io.github.profetgit.snappyblocks.burst.Looks;
 import io.github.profetgit.snappyblocks.item.Ghosts;
 import io.github.profetgit.snappyblocks.item.ItemFx;
 import io.github.profetgit.snappyblocks.pop.Pops;
@@ -73,6 +74,10 @@ final class Scenarios {
         if (Arrays.asList(only.split(",")).contains("ui")) names.add("ui");
         // needs a connected-texture addon and pack (ct-forge): only when named
         if (Arrays.asList(only.split(",")).contains("ctlook")) names.add("ctlook");
+        // a film set for old-against-new clips of the break animation: only when named
+        if (Arrays.asList(only.split(",")).contains("twirlclip")) names.add("twirlclip");
+        // a shaking block on a chunk-section edge, seen from the side: only when named (look at the frames)
+        if (Arrays.asList(only.split(",")).contains("shakeedge")) names.add("shakeedge");
         for (String name : names) {
             if (!only.equals("all") && !Arrays.asList(only.split(",")).contains(name)) continue;
             switch (name) {
@@ -96,6 +101,8 @@ final class Scenarios {
                 case "particles" -> ParticleScenes.add(s);
                 case "ui" -> UiScenes.add(s);
                 case "ctlook" -> ctLook(s);
+                case "twirlclip" -> twirlClip(s);
+                case "shakeedge" -> shakeEdge(s);
                 default -> ScaleScenes.add(s, name);
             }
         }
@@ -333,6 +340,81 @@ final class Scenarios {
             SnappyBlocks.LOG.info("[selftest] plants: {} bursts for {} plants {}", started, plants.length, Arrays.toString(plants));
             return started == plants.length ? null : "bursts " + started + " of " + plants.length;
         });
+    }
+
+    // Shake on a block in a two-deep wall whose west neighbour lies in the next chunk section (x = 0), seen from the
+    // east: the slit the twist opens must show the neighbour's side, never the sky through it. Frames in out/frames/shakeedge.
+    private static void shakeEdge(Script s) {
+        BlockPos at = new BlockPos(0, Y + 1, 0);
+        int[] base = new int[1];
+        s.server(srv -> {
+            clearArea(srv);
+            cmd(srv, "fill -4 " + Y + " 0 3 " + (Y + 3) + " 1 minecraft:dirt");
+            cmd(srv, "gamemode survival @p");
+            cmd(srv, "clear @p");
+            cmd(srv, "tp @p 2.0 " + Y + " -1.8 48 3");
+        }).waitTicks(60).run(mc -> {
+            Config.get().pulseStyle = "shake";
+            Config.get().chips = false;
+            base[0] = Pulses.hid;
+            if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+            SelfTest.startCapture("shakeedge", 100);
+        }).waitTicks(4);
+        for (int i = 0; i < 6; i++) s.run(mc -> Pulses.hit(at, net.minecraft.core.Direction.NORTH)).waitTicks(4);
+        s.waitTicks(20).check("shakeedge", mc -> {
+            SelfTest.stopCapture();
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+            Config.get().pulseStyle = "pulse";
+            Config.get().chips = true;
+            return Pulses.hid > base[0] && io.github.profetgit.snappyblocks.pop.Hidden.isEmpty() ? null : "the block was not hidden and put back";
+        }).server(srv -> platform(srv));
+    }
+
+    // Twirl on three blocks in front of one still camera (a pumpkin on the grass, a bookshelf and an ore set in a
+    // shaded wall), at real speed and at a quarter of it. The capture frame each one flings its chips on goes to
+    // <name>.chips.txt, so two runs (var look=false: the mod's own copy) can be laid side by side.
+    private static void twirlClip(Script s) {
+        String[] targets = {"2 " + Y + " 0", "0 " + (Y + 1) + " 1", "-2 " + (Y + 1) + " 1"};
+        String[] blocks = {"pumpkin", "bookshelf", "deepslate_redstone_ore"};
+        String[] rest = {"air", "air", "air"};
+        int[] base = new int[3];
+        for (int rate : new int[] {20, 5}) {
+            String name = "twirl-" + rate;
+            s.server(srv -> {
+                cmd(srv, "gamerule send_command_feedback false");
+                cmd(srv, "gamemode spectator @p");
+                cmd(srv, "fill -14 " + (Y - 1) + " -12 14 " + (Y - 1) + " 8 minecraft:grass_block");
+                cmd(srv, "fill -14 " + Y + " -12 14 " + (Y + 6) + " 8 minecraft:air");
+                cmd(srv, "fill -4 " + Y + " 1 4 " + (Y + 2) + " 2 minecraft:stone_bricks");
+                cmd(srv, "fill -4 " + (Y + 3) + " 0 4 " + (Y + 3) + " 2 minecraft:spruce_planks");
+                for (int i = 0; i < targets.length; i++) cmd(srv, "setblock " + targets[i] + " minecraft:" + blocks[i]);
+                cmd(srv, "kill @e[type=item]");
+                cmd(srv, "kill @e[type=experience_orb]");
+                cmd(srv, "tp @p 0.5 " + Y + " -3.4 0 9");
+            }).waitTicks(100).run(mc -> {
+                Config.get().breakStyle = "twirl";
+                mc.options.fov().set(50);
+                if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                base[0] = Bursts.started;
+                base[1] = Looks.drawn;
+            }).server(srv -> cmd(srv, "tick rate " + rate)).waitTicks(5).run(mc -> SelfTest.startCapture(name, 2000)).waitTicks(8);
+            for (int i = 0; i < targets.length; i++) {
+                String at = targets[i], left = rest[i];
+                s.server(srv -> cmd(srv, "setblock " + at + " minecraft:" + left + " destroy")).waitTicks(18);
+            }
+            s.check(name, mc -> {
+                SelfTest.stopCapture();
+                int started = Bursts.started - base[0], looks = Looks.drawn - base[1];
+                SnappyBlocks.LOG.info("[selftest] {}: {} bursts, {} library draws", name, started, looks);
+                boolean library = !"false".equals(System.getProperty("snappy_blocks.blocklook"));
+                if (started != targets.length) return "bursts " + started + " of " + targets.length;
+                return library == looks > 0 ? null : looks + " library draws with the library " + (library ? "on" : "off");
+            }).server(srv -> cmd(srv, "tick rate 20")).waitTicks(10);
+        }
+        s.run(mc -> {
+            Config.get().breakStyle = "burst";
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> platform(srv));
     }
 
     // every break animation on a free-standing block and on one set in a wall (its hidden sides come into view): the

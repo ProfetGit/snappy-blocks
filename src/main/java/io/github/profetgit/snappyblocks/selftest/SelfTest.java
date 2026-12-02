@@ -26,6 +26,8 @@ public final class SelfTest {
     private static String captureName;
     private static int captureLeft, captureFrame;
     static int frames;
+    private static int chipsSeen;
+    private static final StringBuilder CHIP_FRAMES = new StringBuilder();
     private static int handoffsSeen;
     private static final StringBuilder HANDOFFS = new StringBuilder();
 
@@ -119,6 +121,9 @@ public final class SelfTest {
         int h = io.github.profetgit.snappyblocks.pop.Pops.handedOff;
         if (h != handoffsSeen && captureLeft > 0) HANDOFFS.append(captureFrame).append('\n');
         handoffsSeen = h;
+        int chips = io.github.profetgit.snappyblocks.burst.Bursts.chipsMade;
+        if (chips != chipsSeen && captureLeft > 0) CHIP_FRAMES.append(captureFrame).append('\n');
+        chipsSeen = chips;
         if (captureLeft <= 0) return;
         Path out = Path.of(OUT, "frames", captureName, String.format("f%04d.png", captureFrame++));
         captureLeft--;
@@ -134,6 +139,7 @@ public final class SelfTest {
 
     /** Saves the next {@code n} frames to out/frames/&lt;name&gt;/. */
     static void startCapture(String name, int n) {
+        CHIP_FRAMES.setLength(0);
         captureName = name;
         captureLeft = n;
         captureFrame = 0;
@@ -145,6 +151,15 @@ public final class SelfTest {
 
     static void stopCapture() {
         captureLeft = 0;
+        if (!CHIP_FRAMES.isEmpty()) {
+            try {
+                Files.createDirectories(Path.of(OUT, "frames", captureName));
+                Files.writeString(Path.of(OUT, "frames", captureName + ".chips.txt"), CHIP_FRAMES.toString());
+            } catch (IOException e) {
+                SnappyBlocks.LOG.warn("[selftest] chip list write failed: {}", e.toString());
+            }
+            CHIP_FRAMES.setLength(0);
+        }
         if (HANDOFFS.isEmpty()) return;
         try {
             Files.createDirectories(Path.of(OUT, "frames", captureName));

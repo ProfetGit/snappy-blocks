@@ -580,6 +580,7 @@ public final class Bursts {
                 }
                 if (b.bare || b.covered || t >= (b.fade ? FADE_TICKS : Break.duration(b.style, false))) continue;
                 double[] sc = shape(b, t);
+                org.joml.Matrix4f base = new org.joml.Matrix4f(ps.last().pose());
                 ps.pushPose();
                 if (b.fade) {
                     ps.translate(b.pos.getX() - cam.x, b.pos.getY() - cam.y, b.pos.getZ() - cam.z);
@@ -595,7 +596,7 @@ public final class Bursts {
                     ps.scale((float) sc[2], (float) sc[2], (float) sc[2]);
                     ps.translate(-0.5, -0.5, -0.5);
                 }
-                b.whole.draw(pass);
+                if (b.fade || !Looks.draw(pass, base, b.state, b.pos, sc[3])) b.whole.draw(pass);
                 ps.popPose();
             }
         } finally {
