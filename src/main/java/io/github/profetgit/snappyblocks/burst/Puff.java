@@ -66,10 +66,10 @@ public final class Puff {
         return effect() != Effect.OFF;
     }
 
-    /** A block was placed at {@code pos} against the face towards {@code support}; its puff comes at the pop's peak. */
-    public static void queue(BlockPos pos, BlockState state, Direction support, double t0) {
+    /** A block was placed at {@code pos} against the face towards {@code support}; its puff comes at clock time {@code at}. */
+    public static void queue(BlockPos pos, BlockState state, Direction support, double at) {
         if (!on() || WAITING.size() >= CAP) return;
-        WAITING.add(new Waiting(pos.immutable(), state, support, t0 + delay()));
+        WAITING.add(new Waiting(pos.immutable(), state, support, at));
     }
 
     /** Ticks from the placement to the puff: the pop's peak. */

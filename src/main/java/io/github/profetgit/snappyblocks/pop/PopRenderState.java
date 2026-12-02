@@ -7,6 +7,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import org.joml.Matrix3fc;
+//? if >=26.1 {
+import net.minecraft.world.level.CardinalLighting;
+//?}
 //? if >=1.21.2 {
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.world.level.block.Blocks;
@@ -41,6 +45,27 @@ public final class PopRenderState extends MovingBlockRenderState {
     public boolean loose;
     /** The copy turns, so a side against a neighbour can show: it is drawn (1.21.2+ copies cull none) and lit. */
     public boolean allSides;
+    // each side's shade while the copy is turned (index = Direction ordinal)
+    private final float[] shades = new float[6];
+    private boolean turned;
+
+    /** The animation's turn of the copy ({@code normals}; null = none): each side takes the shade of where it now faces. */
+    public void turn(Matrix3fc normals) {
+//? if >=26.1 {
+        CardinalLighting world = level.cardinalLighting();
+        turned = Shades.turned(normals, d -> world.byFace(d), shades);
+        this.cardinalLighting = turned ? new CardinalLighting(shades[0], shades[1], shades[2], shades[3], shades[4], shades[5]) : world;
+//?} else {
+/*        turned = Shades.turned(normals, d -> level.getShade(d, true), shades);
+*///?}
+    }
+//? if <26.1 {
+/*
+    @Override
+    public float getShade(Direction direction, boolean shade) {
+        return turned && shade ? shades[direction.ordinal()] : level.getShade(direction, shade);
+    }
+*///?}
 
     public void init(ClientLevel level, BlockPos pos, BlockState state) {
         this.level = level;
@@ -64,7 +89,8 @@ public final class PopRenderState extends MovingBlockRenderState {
         return light;
     }
 
-    // the light a side turned out from under an opaque neighbour gets: the neighbour's own is none
+    // an opaque face neighbour of a turning copy: the side turned out from under it reads that cell as open air (the
+    // neighbour's own light is none and it would shade the side), while the sides in view at rest never look into it
     private boolean uncovered(ClientLevel level, BlockPos at, BlockPos p) {
         return allSides && p.distManhattan(at) == 1 && level.getBlockState(p).canOcclude();
     }
@@ -77,7 +103,7 @@ public final class PopRenderState extends MovingBlockRenderState {
     @Override
     public BlockState getBlockState(BlockPos pos) {
         if (pos.equals(this.blockPos)) return this.blockState;
-        return loose ? Blocks.AIR.defaultBlockState() : level.getBlockState(pos);
+        return loose || uncovered(level, this.blockPos, pos) ? Blocks.AIR.defaultBlockState() : level.getBlockState(pos);
     }
 
     @Override
@@ -110,6 +136,13 @@ public final class PopRenderState extends MovingBlockRenderState {
     public boolean loose;
     // The copy turns, so a side against a neighbour can show: every side is drawn, shaded and tinted as in place.
     public boolean allSides;
+    private final float[] shades = new float[6];
+    private boolean turned;
+
+    // each side takes the shade of where the turned copy now faces (null = not turned)
+    public void turn(Matrix3fc normals) {
+        turned = Shades.turned(normals, d -> level.getShade(d, true), shades);
+    }
 
     public void init(ClientLevel level, BlockPos pos, BlockState state) {
         this.level = level;
@@ -129,7 +162,8 @@ public final class PopRenderState extends MovingBlockRenderState {
         return light;
     }
 
-    // the light a side turned out from under an opaque neighbour gets: the neighbour's own is none
+    // an opaque face neighbour of a turning copy: the side turned out from under it reads that cell as open air (the
+    // neighbour's own light is none and it would shade the side), while the sides in view at rest never look into it
     private boolean uncovered(ClientLevel level, BlockPos at, BlockPos p) {
         return allSides && p.distManhattan(at) == 1 && level.getBlockState(p).canOcclude();
     }
@@ -155,7 +189,7 @@ public final class PopRenderState extends MovingBlockRenderState {
     private final class View implements BlockAndTintGetter {
         public BlockState getBlockState(BlockPos p) {
             if (p.equals(pos)) return blockState;
-            return loose ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
+            return loose || uncovered(level, pos, p) ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
         }
 
         public FluidState getFluidState(BlockPos p) {
@@ -171,7 +205,7 @@ public final class PopRenderState extends MovingBlockRenderState {
         }
 
         public float getShade(Direction direction, boolean shade) {
-            return level.getShade(direction, shade);
+            return turned && shade ? shades[direction.ordinal()] : level.getShade(direction, shade);
         }
 
         public LevelLightEngine getLightEngine() {

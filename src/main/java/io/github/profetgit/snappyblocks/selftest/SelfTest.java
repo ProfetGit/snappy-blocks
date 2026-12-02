@@ -22,7 +22,7 @@ public final class SelfTest {
     private static final String OUT = System.getProperty("snappy_blocks.selftest");
     private static final String MODE = System.getProperty("snappy_blocks.selftest.mode", "full");
     private static final List<String> RESULTS = new ArrayList<>();
-    private static final ExecutorService WRITER = Executors.newFixedThreadPool(2);
+    private static final ExecutorService WRITER = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
     private static String captureName;
     private static int captureLeft, captureFrame;
     static int frames;

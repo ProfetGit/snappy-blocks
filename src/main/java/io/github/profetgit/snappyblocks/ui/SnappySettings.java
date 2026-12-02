@@ -7,6 +7,8 @@ import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.SnappyBlocks;
 import io.github.profetgit.snappyblocks.burst.Break;
 import io.github.profetgit.snappyblocks.burst.Puff;
+import io.github.profetgit.snappyblocks.item.ItemFx;
+import io.github.profetgit.snappyblocks.pop.Place;
 import io.github.profetgit.snappyblocks.pulse.Pulses;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -44,7 +46,12 @@ public final class SnappySettings {
                 () -> Config.get().intensity, v -> Config.get().intensity = v, new Config().intensity).format(v -> v + "%").preview("general"),
             bool("calm", c -> c.calm, (c, v) -> c.calm = v).preview("general"));
         m.group(t("group.blocks"),
-            bool("pop", c -> c.pop, (c, v) -> c.pop = v).preview("pop"),
+            Setting.choice("popStyle", t("setting.popStyle"), t("setting.popStyle.desc"), choices("appear.", Place.STYLES),
+                () -> Config.get().pop ? 1 + Math.max(0, java.util.Arrays.asList(Place.STYLES).indexOf(Config.get().popStyle)) : 0,
+                i -> {
+                    Config.get().pop = i > 0;
+                    if (i > 0) Config.get().popStyle = Place.STYLES[i - 1];
+                }, 1).preview("pop"),
             Setting.range("popSpeed", t("setting.popSpeed"), t("setting.popSpeed.desc"), 40, 150,
                 () -> Config.get().popSpeed, v -> Config.get().popSpeed = v, new Config().popSpeed).format(v -> v + "%").preview("pop"),
             Setting.choice("pulseStyle", t("setting.pulseStyle"), t("setting.pulseStyle.desc"), choices("mine.", Pulses.STYLES),
@@ -78,6 +85,9 @@ public final class SnappySettings {
             bool("cubes", c -> c.cubes, (c, v) -> c.cubes = v).preview("cubes"));
         m.group(t("group.items"),
             bool("items", c -> c.items, (c, v) -> c.items = v).preview("drops"),
+            Setting.choice("landingStyle", t("setting.landingStyle"), t("setting.landingStyle.desc"),
+                java.util.Arrays.stream(ItemFx.LANDINGS).map(e -> t("landing." + e)).toArray(String[]::new),
+                () -> ItemFx.slimy() ? 1 : 0, i -> Config.get().landingStyle = ItemFx.LANDINGS[i], 0).preview("drops"),
             bool("pickup", c -> c.pickup, (c, v) -> c.pickup = v).preview("pickup"));
         m.scene("general", d -> new GeneralScene()).scene("pop", d -> new PopScene()).scene("pulse", d -> new PulseScene())
             .scene("burst", d -> new BurstScene()).scene("chips", d -> new ChipsScene())

@@ -24,7 +24,9 @@
     "snappy_blocks.selftest.embed": "{embed}",
     "snappy_blocks.selftest.still": "{still}",
     "snappy_blocks.selftest.notorch": "{notorch}",
-    "snappy_blocks.blocklook": "{look}"
+    "snappy_blocks.blocklook": "{look}",
+    "snappy_blocks.selftest.styles": "{styles}",
+    "snappy_blocks.selftest.flat": "{flat}"
   },
   "defaults": {
     "mode": "full",
@@ -46,7 +48,9 @@
     "embed": "false",
     "still": "false",
     "notorch": "false",
-    "look": "true"
+    "look": "true",
+    "styles": "",
+    "flat": "false"
   },
   "fabric_api": false,
   "width": 1280,

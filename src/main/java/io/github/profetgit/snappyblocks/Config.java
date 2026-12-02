@@ -21,6 +21,8 @@ public final class Config {
 
     public boolean enabled = true;
     public boolean pop = true;
+    /** The placing animation while `pop` is on: "pop", "twirl" or "drop" ({@code pop/Place}). */
+    public String popStyle = "pop";
     /** 40-150 (%): how fast a placed block grows into place ({@code pop/Pops}). */
     public int popSpeed = 100;
     public boolean pulse = true;
@@ -47,6 +49,8 @@ public final class Config {
     public boolean cubes = false;
     public boolean items = true;
     public boolean pickup = true;
+    /** How a drop lands while `items` is on: "hop" or "slime" ({@code item/ItemFx}). */
+    public String landingStyle = "hop";
     /** 50-150 (%), scales every amplitude. */
     public int intensity = 100;
     /** Reduced motion: amplitudes x0.3, no hit-stop, no hop. */

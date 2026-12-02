@@ -43,7 +43,7 @@ final class UiScenes {
                 for (String path : new String[] {"profet_settings:font/five.ttf", "profet_settings:font/five_bold.ttf", "profet_settings:font/ten.ttf", "profet_settings:textures/gui/sprites/golem.png", "snappy_blocks:icon.png"}) {
                     if (mc.getResourceManager().getResource(Identifier.tryParse(path)).isEmpty()) return "missing " + path;
                 }
-                for (String key : new String[] {"profet_settings.ui.done", "snappy_blocks.setting.pop", "snappy_blocks.preview.off.all"}) {
+                for (String key : new String[] {"profet_settings.ui.done", "snappy_blocks.setting.popStyle", "snappy_blocks.preview.off.all"}) {
                     if (net.minecraft.client.resources.language.I18n.get(key).equals(key)) return "untranslated " + key;
                 }
                 return null;
@@ -113,7 +113,7 @@ final class UiScenes {
 
     private static void previews(Script s) {
         preview(s, "enabled", "general", "", 150, 450, 900, 1180, 1580, 1780, 1850, 2150, 2600, 3200);
-        preview(s, "pop", "pop", "", 150, 320, 420, 600, 1270, 1370, 2000, 2780);
+        preview(s, "popStyle", "pop", "", 150, 320, 420, 600, 1270, 1370, 2000, 2780);
         preview(s, "pulseStyle", "pulse", "", 150, 420, 505, 540, 740, 1130, 1710, 1800, 1900, 2300);
         preview(s, "breakStyle", "burst", "", 150, 500, 700, 900, 1000, 1240, 1325, 1370, 1420, 1500, 1650, 1900, 2000, 2800, 3480, 3660, 3750);
         preview(s, "items", "drops", "", 100, 260, 320, 380, 500, 800, 860, 1400, 1900, 2460, 2800, 3370, 3550);
@@ -216,7 +216,7 @@ final class UiScenes {
         // the previews react to the options
         s.run(mc -> Config.get().intensity = 150);
         preview(s, "intensity", "general", "-lively", 450, 1580, 1850);
-        preview(s, "pop", "pop", "-lively", 300, 420);
+        preview(s, "popStyle", "pop", "-lively", 300, 420);
         preview(s, "pulseStyle", "pulse", "-lively", 540);
         preview(s, "breakStyle", "burst", "-lively", 1325, 1420);
         preview(s, "items", "drops", "-lively", 900, 1000);
@@ -225,7 +225,7 @@ final class UiScenes {
             Config.get().calm = true;
         });
         preview(s, "calm", "general", "-calm", 450, 1580, 1850, 2150);
-        preview(s, "pop", "pop", "-calm", 300, 420);
+        preview(s, "popStyle", "pop", "-calm", 300, 420);
         preview(s, "breakStyle", "burst", "-calm", 1325, 1900);
         preview(s, "items", "drops", "-calm", 900, 2000);
         s.run(mc -> {
@@ -237,7 +237,7 @@ final class UiScenes {
             Config.get().items = true;
             Config.get().pickup = false;
         });
-        preview(s, "pop", "pop", "-off", 320, 1270);
+        preview(s, "popStyle", "pop", "-off", 320, 1270);
         preview(s, "pulseStyle", "pulse", "-off", 540, 740);
         preview(s, "breakStyle", "burst", "-off", 1000, 1325, 1900);
         s.run(mc -> {
@@ -262,7 +262,7 @@ final class UiScenes {
         if (Boolean.getBoolean("snappy_blocks.selftest.pvdense")) {
             s.run(mc -> reset());
             dense(s, "enabled", "general", 3500);
-            dense(s, "pop", "pop", 3000);
+            dense(s, "popStyle", "pop", 3000);
             dense(s, "pulseStyle", "pulse", 2600);
             dense(s, "breakStyle", "burst", 4000);
             dense(s, "items", "drops", 3600);
@@ -336,10 +336,10 @@ final class UiScenes {
                 .waitTicks(8)
                 .check("ui: " + names[i] + "'s scene keeps running while hovered", mc -> hub(mc).debugSceneMount() == mount[0] ? null : "scene recreated");
         }
-        s.run(mc -> hub(mc).debugRevealRow("pop"))
+        s.run(mc -> hub(mc).debugRevealRow("popStyle"))
             .waitTicks(4)
             .run(mc -> {
-                int[] p = hub(mc).debugPoint("pop", -1f);
+                int[] p = hub(mc).debugPoint("popStyle", -1f);
                 hub(mc).debugHover(p[0], p[1]);
             })
             .waitTicks(12)
@@ -500,7 +500,7 @@ final class UiScenes {
         preset(s, 3, "Lively", c -> c.enabled && !c.calm && c.intensity == 130);
         capture(s, "ui-d-preset-lively");
         preset(s, 2, "Default", c -> c.enabled && !c.calm && c.intensity == 100 && c.pop && c.popSpeed == 100 && c.breakSpeed == 100 && c.pulse && c.pulseStyle.equals("pulse") && c.pulseSpeed == 100 && c.pulseStrength == 100 && c.burst && c.breakStyle.equals("burst") && c.breakStrength == 100 && c.chips && c.placeEffect.equals("off") && c.placeStrength == 100 && !c.cubes && c.items && c.pickup);
-        click(s, "pop", -1f);
+        click(s, "cubes", -1f);
         s.run(mc -> press(mc, hub(mc).debugChangedButton())).waitTicks(30)
             .check("ui: the Changed filter keeps only the changed row", mc -> hub(mc).debugItemCount() == 2 ? null : "items " + hub(mc).debugItemCount());
         capture(s, "ui-e-changed-filter");
@@ -508,7 +508,7 @@ final class UiScenes {
             .run(mc -> press(mc, hub(mc).debugMenu())).waitTicks(20);
         capture(s, "ui-f-menu");
         s.run(mc -> press(mc, hub(mc).debugMenuItem(0))).waitTicks(10)
-            .check("ui: Reset this mod restores the defaults", mc -> Config.get().pop ? null : "pop still off")
+            .check("ui: Reset this mod restores the defaults", mc -> !Config.get().cubes ? null : "cubes still on")
             .run(mc -> press(mc, hub(mc).debugDone())).waitTicks(10)
             .check("ui: Done closes the screen", mc -> mc.gui.screen() == null ? null : "screen " + mc.gui.screen())
             .check("ui: the feel numbers stay in the file", mc -> file().contains("\"tune\":{") && file().contains("\"pop.start\":") ? null : file());
@@ -558,7 +558,7 @@ final class UiScenes {
         s.run(mc -> hub(mc).debugRevealRow("intensity")).waitTicks(6);
         capture(s, "ui-lock-b-rows");
         s.check("lock: a changed locked row has no reset arrow", mc -> hub(mc).debugReset("intensity") == null ? null : "reset arrow shown");
-        click(s, "pop", -1f);
+        click(s, "cubes", -1f);
         click(s, "intensity", 0f);
         click(s, "placeEffect", 1f);
         s.check("lock: clicks on locked controls change nothing", mc -> before[0].equals(new Gson().toJson(Config.get())) ? null : "config " + new Gson().toJson(Config.get()))
@@ -581,9 +581,9 @@ final class UiScenes {
             })
             .waitTicks(4)
             .check("lock: reset arrow is back", mc -> hub(mc).debugReset("intensity") != null ? null : "no reset arrow");
-        click(s, "pop", -1f);
-        s.check("lock: a click works again after unlocking", mc -> Config.get().pop != Boolean.parseBoolean(before[0].replaceAll(".*\"pop\":(true|false).*", "$1")) ? null : "pop did not change");
-        click(s, "pop", -1f);
+        click(s, "cubes", -1f);
+        s.check("lock: a click works again after unlocking", mc -> Config.get().cubes != Boolean.parseBoolean(before[0].replaceAll(".*\"cubes\":(true|false).*", "$1")) ? null : "cubes did not change");
+        click(s, "cubes", -1f);
         s.run(mc -> hub(mc).debugRevealRow("act1")).waitTicks(6)
             .run(mc -> press(mc, hub(mc).debugPoint("act1", -1f))).waitTicks(15)
             .check("action: the button calls onPress with the hub screen and the child opens", mc -> pressed[0] == 1 && seen[0] != null && ProfetSettings.isScreen(seen[0]) && mc.gui.screen() != seen[0] ? null : "pressed " + pressed[0] + " screen " + mc.gui.screen())

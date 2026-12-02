@@ -4,6 +4,9 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.ToIntFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -57,6 +60,24 @@ public final class Hidden {
         LongSet s = snapshot;
         if (s == null) snapshot = s = LongSets.unmodifiable(new LongOpenHashSet(SET));
         return s;
+    }
+
+    /**
+     * The light of a hidden cell as the mesher should see it: that of the open air it looks like, taken from the cells
+     * round it ({@code own} where that is brighter). The light engine has the solid block there, so its own value is none.
+     * Sky light falls straight down without loss, everything else loses one level. {@code near} reads the layer's stored
+     * light (not through a view that calls this again).
+     */
+    public static int openLight(ToIntFunction<BlockPos> near, boolean sky, BlockPos pos, int own) {
+        int best = own;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (Direction d : Direction.values()) {
+            at.setWithOffset(pos, d);
+            int light = near.applyAsInt(at);
+            if (!(sky && d == Direction.UP && light == 15)) light--;
+            best = Math.max(best, light);
+        }
+        return best;
     }
 
     /** What the mesher sees at a hidden position. */

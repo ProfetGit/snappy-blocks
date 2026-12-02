@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import org.joml.Matrix3f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 //? if >=1.21.2 {
@@ -70,6 +71,11 @@ public final class Pops {
         /** A denied break growing back from {@code from} (PRD §5.3), instead of the place curve. */
         boolean regrow;
         double from;
+        /** The placing animation, and how it fits the spot ({@link Place#fit}). */
+        Place.Style style = Place.Style.POP;
+        Direction support = Direction.DOWN, side = Direction.EAST;
+        boolean tight, blocked;
+        int anchor;
         /** Util.getNanos() when meshed again (the compile-start clock); 0 while hidden. */
         long releaseNs;
         long releaseWallNs;
@@ -106,6 +112,8 @@ public final class Pops {
 
     /** Pop copies drawn into Iris's shadow pass (test hook). */
     public static int shadowDrawn;
+    /** Pops started per placing animation, in the order of {@link Place.Style} (test hook). */
+    public static final int[] styled = new int[Place.STYLES.length];
     public static int started, handedOff, watchdogs, remote, lateSounds, entityPops, regrows, denied, overCap, stopReleases;
     /** Longest time from a pop's start to its hand-off, in ticks (test hook; reset by the tests). */
     public static double maxLife;
@@ -129,6 +137,12 @@ public final class Pops {
 
     public static int active() {
         return POPS.size();
+    }
+
+    /** The placing animation of the pop at {@code pos}, or null (test hook). */
+    public static Place.Style styleAt(BlockPos pos) {
+        Pop p = POPS.get(pos.asLong());
+        return p == null ? null : p.style;
     }
 
     public static boolean popping(BlockPos pos) {
@@ -195,7 +209,7 @@ public final class Pops {
                     // the server refused the placement: the copy shrinks out where it was
                     denied++;
                     double t = Clock.now() - p.t0;
-                    Bursts.fade(p.pos, p.state, p.releaseNs != 0 ? 1 : scale(p, t), p.px, p.py, p.pz);
+                    Bursts.fade(p.pos, p.state, p.releaseNs != 0 || p.style != Place.Style.POP ? 1 : scale(p, t), p.px, p.py, p.pz);
                 }
                 cancel(p);
             } else {
@@ -325,8 +339,13 @@ public final class Pops {
         // one puff per door or bed
         boolean second = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
             || state.hasProperty(BlockStateProperties.BED_PART) && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD;
-        if (!second && drawnLikeModel(state)) Puff.queue(pos, state, support(pos, mode), t0);
-        return popOn() && start(pos, state, t0, half, mode);
+        boolean popped = popOn() && start(pos, state, t0, half, mode);
+        if (!second && drawnLikeModel(state)) {
+            Pop p = popped ? POPS.get(pos.asLong()) : null;
+            // the effect comes when the block lands
+            Puff.queue(pos, state, support(pos, mode), t0 + (p == null || p.style == Place.Style.POP ? Puff.delay() : Place.travel(p.style)));
+        }
+        return popped;
     }
 
     /**
@@ -366,10 +385,14 @@ public final class Pops {
         p.entity = kind == Kind.ENTITY;
         p.regrow = mode == REGROW;
         p.render.init(level, pos, state);
+        Place.fit(p, mode == REGROW ? Place.Style.POP : Place.style(), level, mc.player, support);
+        // a copy that moves off its spot shows sides the neighbours hid
+        p.render.allSides = p.style != Place.Style.POP;
         POPS.put(pos.asLong(), p);
         if (p.entity) entityPops++;
         else Hidden.add(pos.asLong());
         started++;
+        styled[p.style.ordinal()]++;
         return true;
     }
 
@@ -424,7 +447,7 @@ public final class Pops {
         for (Iterator<Pop> it = POPS.values().iterator(); it.hasNext(); ) {
             Pop p = it.next();
             double ticks = ticks(p);
-            boolean late = Clock.ticks() - p.startTick > HIDE_LIMIT_TICKS;
+            boolean late = Clock.ticks() - p.startTick > Math.max(HIDE_LIMIT_TICKS, (long) Math.ceil(ticks) + 6);
             if (p.entity) {
                 if (now - p.t0 >= ticks || late) it.remove();
                 continue;
@@ -442,7 +465,7 @@ public final class Pops {
     }
 
     static double ticks(Pop p) {
-        return p.regrow ? Math.max(1, Tune.get(REGROW_TICKS)) : popTicks();
+        return p.regrow ? Math.max(1, Tune.get(REGROW_TICKS)) : Place.ticks(p.style);
     }
 
     /** The place animation speed (config `popSpeed`) as a factor. */
@@ -471,7 +494,16 @@ public final class Pops {
         if (POPS.isEmpty()) return;
         Pop p = POPS.get(pos.asLong());
         if (p == null || p.releaseNs != 0) return;
-        double s = scale(p, Clock.now() - p.t0);
+        pose(ps, p, Clock.now() - p.t0);
+    }
+
+    // the animation {@code t} ticks in, with the pose at the block's corner
+    private static void pose(PoseStack ps, Pop p, double t) {
+        if (p.style != Place.Style.POP) {
+            Place.apply(ps, p, t);
+            return;
+        }
+        double s = scale(p, t);
         if (s == 1) return;
         float f = (float) s;
         ps.translate(p.px, p.py, p.pz);
@@ -506,14 +538,9 @@ public final class Pops {
         double now = Clock.now();
         for (Pop p : POPS.values()) {
             if (p.entity) continue;
-            double s = p.releaseNs != 0 ? 1 : scale(p, now - p.t0);
             ps.pushPose();
             ps.translate(p.pos.getX() - cam.x, p.pos.getY() - cam.y, p.pos.getZ() - cam.z);
-            if (s != 1) {
-                ps.translate(p.px, p.py, p.pz);
-                ps.scale((float) s, (float) s, (float) s);
-                ps.translate(-p.px, -p.py, -p.pz);
-            }
+            if (p.releaseNs == 0) pose(ps, p, now - p.t0);
             p.render.draw(pass);
             ps.popPose();
             shadowDrawn++;
@@ -528,16 +555,13 @@ public final class Pops {
             PoseStack ps = pass.ps;
             Vec3 cam = pass.cam;
             double now = Clock.now();
+            Matrix3f unturn = new Matrix3f(ps.last().normal()).invert(), turn = new Matrix3f();
             for (Pop p : POPS.values()) {
                 if (p.entity) continue;
-                double s = p.releaseNs != 0 ? 1 : scale(p, now - p.t0);
                 ps.pushPose();
                 ps.translate(p.pos.getX() - cam.x, p.pos.getY() - cam.y, p.pos.getZ() - cam.z);
-                if (s != 1) {
-                    ps.translate(p.px, p.py, p.pz);
-                    ps.scale((float) s, (float) s, (float) s);
-                    ps.translate(-p.px, -p.py, -p.pz);
-                }
+                if (p.releaseNs == 0) pose(ps, p, now - p.t0);
+                if (p.style != Place.Style.POP) p.render.turn(p.releaseNs == 0 ? unturn.mul(ps.last().normal(), turn) : null);
                 p.render.draw(pass);
                 ps.popPose();
             }

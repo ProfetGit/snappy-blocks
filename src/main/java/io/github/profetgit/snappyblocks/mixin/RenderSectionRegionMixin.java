@@ -1,5 +1,11 @@
 package io.github.profetgit.snappyblocks.mixin;
 
+import io.github.profetgit.snappyblocks.pop.Hidden;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
+//? if <26.1 {
+/*import net.minecraft.world.level.BlockAndTintGetter;
+*///?}
 import io.github.profetgit.snappyblocks.pop.HiddenRegion;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,7 +27,12 @@ import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 //?} else {
 /*@Mixin(RenderChunkRegion.class)
 *///?}
+//? if >=26.1 {
 public abstract class RenderSectionRegionMixin implements HiddenRegion {
+//?} else {
+/*// naming the interface lets the remapper rename the getBrightness override below
+public abstract class RenderSectionRegionMixin implements HiddenRegion, BlockAndTintGetter {
+*///?}
     @Unique
     private LongSet snappy_blocks$hidden;
 
@@ -34,5 +45,17 @@ public abstract class RenderSectionRegionMixin implements HiddenRegion {
     public boolean snappy_blocks$hides(long pos) {
         LongSet h = snappy_blocks$hidden;
         return h != null && h.contains(pos);
+    }
+
+    /** The region's light (an interface default it doesn't override): a hidden cell is lit like the air it looks like. */
+    public int getBrightness(LightLayer layer, BlockPos pos) {
+//? if >=26.1 {
+        var engine = ((RenderSectionRegion) (Object) this).getLightEngine();
+//?} else {
+        /*var engine = getLightEngine();
+*///?}
+        var stored = engine.getLayerListener(layer);
+        int own = stored.getLightValue(pos);
+        return snappy_blocks$hides(pos.asLong()) ? Hidden.openLight(stored::getLightValue, layer == LightLayer.SKY, pos, own) : own;
     }
 }

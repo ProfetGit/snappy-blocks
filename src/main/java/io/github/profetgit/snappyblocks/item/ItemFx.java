@@ -35,6 +35,13 @@ public final class ItemFx {
     static final String LAND_VOLUME = Tune.def("land.volume", 0.15);
     static final String LAND_AIR = Tune.def("land.air", 6);
     static final String THROW_SPRING = Tune.def("throw.spring", 4);
+    static final String SLIME_SQUASH = Tune.def("slime.squash", 0.45);
+    static final String SLIME_STRETCH = Tune.def("slime.stretch", 0.3);
+    static final String SLIME_HOP = Tune.def("slime.hop", 0.07);
+    /** The config file's names of the landings. */
+    public static final String[] LANDINGS = {"hop", "slime"};
+    /** Ticks of a slime landing: the hit, then the damped jiggles. */
+    static final double SLIME_TICKS = 11, SLIME_HIT = 1.2;
     static final int NEAREST = 64;
     static final int SQUASH_TICKS = 2, HOP_TICKS = 4, LAND_GAP = 20, CROWD = 16, SOUNDS_PER_TICK = 4;
 
@@ -42,6 +49,9 @@ public final class ItemFx {
         int air;
         double landedAt = Double.NaN;
         long lastLand = Long.MIN_VALUE / 2;
+        /** Slime landing: the fall stretch last tick and now, the fastest recent fall, and how hard the landing was. */
+        float stretch0, stretch;
+        double fall, hit, hitStretch;
         /** A Q-throw: drawn from the hand, springing to the true position. */
         double throwAt = Double.NaN;
         double hx, hy, hz;
@@ -134,20 +144,31 @@ public final class ItemFx {
                 t.landedAt = Double.NaN;
                 t.lastLand = Long.MIN_VALUE / 2;
                 t.throwAt = Double.NaN;
+                t.stretch0 = t.stretch = 0;
+                t.fall = 0;
                 TRACKED.put(e.getId(), t);
             }
             t.seenTick = now;
+            t.stretch0 = t.stretch;
             if (!e.onGround()) {
                 t.air++;
+                double down = -e.getDeltaMovement().y;
+                boolean wet = e.isInWater() || e.isInLava();
+                t.stretch = wet || t.air < 2 ? 0 : (float) Math.min(Tune.get(SLIME_STRETCH), Math.max(0, (down - 0.1) * 0.8));
+                t.fall = wet ? 0 : Math.max(0, down);
                 continue;
             }
             if (t.air >= Tune.get(LAND_AIR) && now - t.lastLand >= LAND_GAP && !Compat.landAside && landable(level, e)) {
                 t.landedAt = Clock.now();
                 t.lastLand = now;
+                t.hit = Math.min(1, Math.max(0.35, t.fall / 0.45));
+                t.hitStretch = t.stretch;
                 landings++;
                 if (sound < SOUNDS_PER_TICK && sound(level, e)) sound++;
             }
             t.air = 0;
+            t.stretch = 0;
+            t.fall = 0;
         }
         for (int i = 0; i < n; i++) scratch[i] = null;
         for (Iterator<Int2ObjectOpenHashMap.Entry<Tracked>> it = TRACKED.int2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
@@ -230,6 +251,8 @@ public final class ItemFx {
             t.air = 0;
             t.landedAt = Double.NaN;
             t.lastLand = Long.MIN_VALUE / 2;
+            t.stretch0 = t.stretch = 0;
+            t.fall = 0;
             t.seenTick = Clock.ticks();
             TRACKED.put(e.getId(), t);
         }
@@ -262,15 +285,46 @@ public final class ItemFx {
                 state.squash(grow, grow);
             }
         }
-        if (Double.isNaN(t.landedAt)) return;
-        double dt = now - t.landedAt;
-        double[] pose = landing(dt);
-        if (pose == null) {
-            if (dt >= SQUASH_TICKS + HOP_TICKS) t.landedAt = Double.NaN;
-            return;
+        boolean slime = slimy() && !Compat.landAside;
+        if (!Double.isNaN(t.landedAt)) {
+            double dt = now - t.landedAt;
+            double[] pose = slime ? slime(dt, t.hit, t.hitStretch) : landing(dt);
+            if (pose != null) {
+                state.y += pose[2];
+                state.squash(state.sxz * (float) pose[0], state.sy * (float) pose[1]);
+                return;
+            }
+            if (dt >= (slime ? SLIME_TICKS : SQUASH_TICKS + HOP_TICKS)) t.landedAt = Double.NaN;
         }
-        state.y += pose[2];
-        state.squash((float) pose[0], (float) pose[1]);
+        if (!slime || Config.get().calm) return;
+        double part = now - Math.floor(now);
+        double s = (t.stretch0 + (t.stretch - t.stretch0) * part) * Config.get().amplitude();
+        if (s > 0.001) state.squash(state.sxz * (float) (1 / Math.sqrt(1 + s)), state.sy * (float) (1 + s));
+    }
+
+    public static boolean slimy() {
+        return "slime".equals(Config.get().landingStyle);
+    }
+
+    /**
+     * The slime landing {@code dt} ticks after touchdown, {@code hit} 0..1 hard, coming in stretched by {@code stretch}:
+     * {width scale, height scale, lift in blocks}: flat on the ground, up in a small bounce, then damped jiggles; null once
+     * it is over, and always in Calm.
+     */
+    public static double[] slime(double dt, double hit, double stretch) {
+        double amp = Config.get().calm ? 0 : Config.get().amplitude();
+        if (dt >= SLIME_TICKS || amp <= 0) return null;
+        double deep = Math.min(0.6, Tune.get(SLIME_SQUASH) * hit * amp);
+        double s;
+        if (dt < SLIME_HIT) {
+            s = stretch * amp + (-deep - stretch * amp) * Math.sin(Math.PI / 2 * dt / SLIME_HIT);
+        } else {
+            double w = dt - SLIME_HIT, tail = Math.min(1, Math.max(0, (SLIME_TICKS - dt) / 2.8));
+            s = -deep * Math.exp(-w / 3.2) * Math.cos(2 * Math.PI * w / 4.8) * tail * tail * (3 - 2 * tail);
+        }
+        double hop = (dt - 1.8) / 3.6;
+        double lift = hop > 0 && hop < 1 ? Tune.get(SLIME_HOP) * hit * amp * 4 * hop * (1 - hop) : 0;
+        return new double[] {1 / Math.sqrt(1 + s), 1 + s, lift};
     }
 
     /** Ticks a thrown stack takes from the hand to its own path. */

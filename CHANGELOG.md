@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.76
+
+- Two new placing animations: Twirl (the block spins into place) and Drop (it falls and wobbles like jelly). Pick one under the placing animation setting.
+- A new slime-like landing for dropped items: they stretch while falling and squash when they hit the ground.
+- Fixed dark and black patches round a block while it is still on its way into place, including with Sodium or Embeddium and smooth lighting off.
+- Fixed block particles turning black when you place a block over them.
+
 ## 0.0.72
 
 - Fixed seeing through the world: with Sodium, mining with the Shake animation (or placing and breaking next to a chunk edge) could leave a see-through gap beside the block.

@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Probe {
     private static final boolean TRACE = Boolean.getBoolean("snappy_blocks.trace");
 
+    /** Particle draws inside a solid block that were given the open air's light (test hook). */
+    public static int relit;
     /** Times the crack-overlay hook ran (a pulse scene proves it applies on every loader). */
     public static int cracks;
     /** Times the selection-outline hook ran (same proof, same scene). */

@@ -76,6 +76,13 @@ final class Scenarios {
         if (Arrays.asList(only.split(",")).contains("ctlook")) names.add("ctlook");
         // a film set for old-against-new clips of the break animation: only when named
         if (Arrays.asList(only.split(",")).contains("twirlclip")) names.add("twirlclip");
+        // film sets for the placing animations and the item landings: only when named
+        if (Arrays.asList(only.split(",")).contains("placeclip")) names.add("placeclip");
+        if (Arrays.asList(only.split(",")).contains("slimeclip")) names.add("slimeclip");
+        // one placement at a time in sun, in a gap, under a roof and on a block, for looking at the light: only when named
+        if (Arrays.asList(only.split(",")).contains("placelight")) names.add("placelight");
+        // a block placed over the chips of one just broken there, which lie inside the new block: only when named
+        if (Arrays.asList(only.split(",")).contains("chiplight")) names.add("chiplight");
         // a shaking block on a chunk-section edge, seen from the side: only when named (look at the frames)
         if (Arrays.asList(only.split(",")).contains("shakeedge")) names.add("shakeedge");
         for (String name : names) {
@@ -102,6 +109,10 @@ final class Scenarios {
                 case "ui" -> UiScenes.add(s);
                 case "ctlook" -> ctLook(s);
                 case "twirlclip" -> twirlClip(s);
+                case "placeclip" -> placeClip(s);
+                case "slimeclip" -> slimeClip(s);
+                case "placelight" -> placeLight(s);
+                case "chiplight" -> chipLight(s);
                 case "shakeedge" -> shakeEdge(s);
                 default -> ScaleScenes.add(s, name);
             }
@@ -373,6 +384,213 @@ final class Scenarios {
     // Twirl on three blocks in front of one still camera (a pumpkin on the grass, a bookshelf and an ore set in a
     // shaded wall), at real speed and at a quarter of it. The capture frame each one flings its chips on goes to
     // <name>.chips.txt, so two runs (var look=false: the mod's own copy) can be laid side by side.
+    // every placing animation on the same spots: two blocks on the floor, a door, one on top and one squeezed between
+    private static void placeClip(Script s) {
+        List<Place> places = List.of(new Place(new BlockPos(2, Y - 1, 1), Direction.UP, "bookshelf"),
+            new Place(new BlockPos(0, Y - 1, 1), Direction.UP, "hay_block"),
+            new Place(new BlockPos(-2, Y - 1, 1), Direction.UP, "oak_door"),
+            new Place(new BlockPos(0, Y, 1), Direction.UP, "pumpkin"),
+            new Place(new BlockPos(2, Y, 1), Direction.WEST, "bricks"));
+        int[] base = new int[4];
+        for (int rate : new int[] {20, 5}) {
+            for (int style = 0; style < io.github.profetgit.snappyblocks.pop.Place.STYLES.length; style++) {
+                int n = style;
+                String id = io.github.profetgit.snappyblocks.pop.Place.STYLES[style], name = "place-" + id + "-" + rate;
+                s.server(srv -> {
+                    cmd(srv, "gamerule send_command_feedback false");
+                    cmd(srv, "gamemode creative @p");
+                    cmd(srv, "fill -14 " + (Y - 1) + " -12 14 " + (Y - 1) + " 10 minecraft:grass_block");
+                    cmd(srv, "fill -14 " + Y + " -12 14 " + (Y + 6) + " 10 minecraft:air");
+                    cmd(srv, "fill -5 " + Y + " 3 5 " + (Y + 2) + " 3 minecraft:stone_bricks");
+                    cmd(srv, "kill @e[type=item]");
+                    cmd(srv, "tp @p 0.5 " + Y + " -2.9 0 22");
+                }).waitTicks(60).run(mc -> {
+                    Config.get().popStyle = id;
+                    mc.options.fov().set(55);
+                    if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                    mc.gui.hud.getChat().clearMessages(false);
+                    base[0] = Pops.started;
+                    base[1] = Pops.handedOff;
+                    base[2] = Pops.watchdogs;
+                    base[3] = Pops.styled[n];
+                }).server(srv -> cmd(srv, "tick rate " + rate)).waitTicks(5).run(mc -> SelfTest.startCapture(name, 2000)).waitTicks(4);
+                for (Place p : places) {
+                    s.server(srv -> cmd(srv, "item replace entity @p weapon.mainhand with minecraft:" + p.item() + " 64"))
+                        .waitTicks(2)
+                        .run(mc -> {
+                            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                                new BlockHitResult(Vec3.atCenterOf(p.against()).relative(p.face(), 0.5), p.face(), p.against(), false));
+                            SnappyBlocks.LOG.info("[selftest] {}: {} at {} -> {}", name, p.item(), p.at(), Pops.styleAt(p.at()));
+                        })
+                        .waitTicks(13);
+                }
+                s.waitTicks(20).check(name, mc -> {
+                    SelfTest.stopCapture();
+                    int started = Pops.started - base[0], handed = Pops.handedOff - base[1], dogs = Pops.watchdogs - base[2];
+                    int styled = Pops.styled[n] - base[3];
+                    SnappyBlocks.LOG.info("[selftest] {}: {} popped, {} in style, {} handed off, {} watchdog", name, started, styled, handed, dogs);
+                    // both halves of the door count; the squeezed block may fall back to the pop
+                    // five placements, the door is two blocks
+                    if (started != places.size() + 1) return started + " pops of " + (places.size() + 1) + " blocks";
+                    if (styled < places.size() - 1) return styled + " in " + id;
+                    return handed == started && dogs == 0 ? null : handed + " of " + started + " handed off, " + dogs + " watchdog";
+                }).server(srv -> cmd(srv, "tick rate 20")).waitTicks(10);
+            }
+        }
+        s.run(mc -> {
+            Config.get().popStyle = "pop";
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> platform(srv));
+    }
+
+    // The light on a placement, one capture per spot and style, slowed: open ground in the sun, a one-block gap, a spot
+    // under a roof and on top of a block. The same blocks in the same order every run, so frames compare across builds.
+    private static void placeLight(Script s) {
+        String[] spots = {"sun", "gap", "roof", "top"};
+        List<Place> places = List.of(new Place(new BlockPos(3, Y - 1, 1), Direction.UP, "oak_planks"),
+            new Place(new BlockPos(1, Y - 1, 1), Direction.UP, "bricks"),
+            new Place(new BlockPos(-3, Y - 1, 1), Direction.UP, "oak_planks"),
+            new Place(new BlockPos(-1, Y, 1), Direction.UP, "oak_planks"));
+        String named = System.getProperty("snappy_blocks.selftest.styles", "");
+        String[] styles = (named.isEmpty() ? "pop+twirl+drop" : named).split("[+]");
+        for (String id : styles) {
+            for (int spot = 0; spot < spots.length; spot++) {
+                Place p = places.get(spot);
+                String name = "light-" + id + "-" + spots[spot];
+                int[] base = new int[2];
+                s.server(srv -> {
+                    cmd(srv, "gamerule send_command_feedback false");
+                    cmd(srv, "gamemode creative @p");
+                    cmd(srv, "time set 6000");
+                    cmd(srv, "fill -14 " + (Y - 1) + " -12 14 " + (Y - 1) + " 10 minecraft:grass_block");
+                    cmd(srv, "fill -14 " + Y + " -12 14 " + (Y + 6) + " 10 minecraft:air");
+                    cmd(srv, "setblock 2 " + Y + " 1 minecraft:stone");
+                    cmd(srv, "setblock 0 " + Y + " 1 minecraft:stone");
+                    cmd(srv, "setblock -1 " + Y + " 1 minecraft:stone");
+                    cmd(srv, "fill -4 " + (Y + 3) + " 0 -2 " + (Y + 3) + " 3 minecraft:spruce_planks");
+                    cmd(srv, "fill -4 " + Y + " 3 -2 " + (Y + 2) + " 3 minecraft:spruce_planks");
+                    cmd(srv, "kill @e[type=item]");
+                    cmd(srv, "tp @p 0.5 " + Y + " -2.9 0 24");
+                    cmd(srv, "item replace entity @p weapon.mainhand with minecraft:" + p.item() + " 64");
+                }).waitTicks(80).run(mc -> {
+                    Config.get().popStyle = id;
+                    mc.options.fov().set(60);
+                    // smooth lighting off: the flat lighting path reads one cell per side
+                    mc.options.ambientOcclusion().set(!Boolean.getBoolean("snappy_blocks.selftest.flat"));
+                    if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                    mc.gui.hud.getChat().clearMessages(false);
+                    base[0] = Pops.started;
+                    base[1] = Pops.handedOff;
+                }).server(srv -> cmd(srv, "tick rate 5")).waitTicks(4).run(mc -> SelfTest.startCapture(name, 600)).waitTicks(3)
+                    .run(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(p.against()).relative(p.face(), 0.5), p.face(), p.against(), false)))
+                    .waitTicks(20).check(name, mc -> {
+                        SelfTest.stopCapture();
+                        int started = Pops.started - base[0], handed = Pops.handedOff - base[1];
+                        return started == 1 && handed == 1 ? null : started + " popped, " + handed + " handed off";
+                    }).server(srv -> cmd(srv, "tick rate 20")).waitTicks(5);
+            }
+        }
+        s.run(mc -> {
+            Config.get().popStyle = "pop";
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> platform(srv));
+    }
+
+    // lays white block particles on a floor, then places a dark block over them
+    private static void chipLight(Script s) {
+        BlockPos at = new BlockPos(0, Y, 1);
+        for (String id : new String[] {"pop", "drop"}) {
+            String name = "chips-" + id;
+            int[] base = new int[1];
+            s.server(srv -> {
+                cmd(srv, "gamerule send_command_feedback false");
+                cmd(srv, "gamerule block_drops false");
+                cmd(srv, "gamemode creative @p");
+                cmd(srv, "time set 6000");
+                cmd(srv, "fill -14 " + (Y - 1) + " -12 14 " + (Y - 1) + " 10 minecraft:smooth_stone");
+                cmd(srv, "fill -14 " + Y + " -12 14 " + (Y + 6) + " 10 minecraft:air");
+                cmd(srv, "kill @e[type=item]");
+                cmd(srv, "tp @p 0.5 " + Y + " -1.2 0 27");
+                cmd(srv, "item replace entity @p weapon.mainhand with minecraft:deepslate_bricks 64");
+            }).waitTicks(80).run(mc -> {
+                Config.get().popStyle = id;
+                mc.options.fov().set(55);
+                if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                mc.gui.hud.getChat().clearMessages(false);
+            }).server(srv -> cmd(srv, "tick rate 5")).waitTicks(4)
+                .run(mc -> {
+                    var crumb = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
+                        net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState());
+                    // a patch a little wider than the spot, as the chips of a block just broken beside it lie
+                    for (int i = 0; i < 14; i++) {
+                        for (int k = 0; k < 14; k++) mc.level.addParticle(crumb, at.getX() - 0.15 + i * 0.1, at.getY() + 0.1, at.getZ() - 0.15 + k * 0.1, 0, 0, 0);
+                    }
+                }).waitTicks(3).run(mc -> {
+                    base[0] = Probe.relit;
+                    SelfTest.startCapture(name, 600);
+                }).waitTicks(2)
+                .run(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(at.below()).relative(Direction.UP, 0.5), Direction.UP, at.below(), false)))
+                .waitTicks(14).check(name, mc -> {
+                    SelfTest.stopCapture();
+                    int lit = Probe.relit - base[0];
+                    return !mc.level.getBlockState(at).isAir() && lit > 0 ? null : "block " + mc.level.getBlockState(at) + ", " + lit + " particles relit";
+                }).server(srv -> cmd(srv, "tick rate 20")).waitTicks(5);
+        }
+        s.run(mc -> {
+            Config.get().popStyle = "pop";
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> {
+            cmd(srv, "gamerule block_drops true");
+            platform(srv);
+        });
+    }
+
+    // single stacks dropped from a height, with the hop and with the slime landing
+    private static void slimeClip(Script s) {
+        String[] items = {"apple", "slime_ball", "diamond", "bread"};
+        int[] base = new int[1];
+        for (int rate : new int[] {20, 5}) {
+            for (String id : io.github.profetgit.snappyblocks.item.ItemFx.LANDINGS) {
+                String name = "land-" + id + "-" + rate;
+                s.server(srv -> {
+                    cmd(srv, "gamerule send_command_feedback false");
+                    cmd(srv, "gamemode spectator @p");
+                    cmd(srv, "fill -14 " + (Y - 1) + " -12 14 " + (Y - 1) + " 10 minecraft:smooth_stone");
+                    cmd(srv, "fill -14 " + Y + " -12 14 " + (Y + 6) + " 10 minecraft:air");
+                    cmd(srv, "fill -5 " + Y + " 3 5 " + (Y + 2) + " 3 minecraft:stone_bricks");
+                    cmd(srv, "kill @e[type=item]");
+                    cmd(srv, "tp @p 0.5 " + Y + " -0.9 0 34");
+                }).waitTicks(60).run(mc -> {
+                    Config.get().landingStyle = id;
+                    mc.options.fov().set(50);
+                    if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                    mc.gui.hud.getChat().clearMessages(false);
+                    base[0] = ItemFx.landings;
+                }).server(srv -> cmd(srv, "tick rate " + rate)).waitTicks(5).run(mc -> SelfTest.startCapture(name, 2000)).waitTicks(4);
+                for (int i = 0; i < items.length; i++) {
+                    double x = 1.55 - 0.7 * i;
+                    String stack = items[i];
+                    s.server(srv -> cmd(srv, item(x, Y + 2.6, 1.2, stack, 1, ",Motion:[0.0,0.0,0.0]"))).waitTicks(4);
+                }
+                s.waitTicks(36).check(name, mc -> {
+                    SelfTest.stopCapture();
+                    int landed = ItemFx.landings - base[0];
+                    SnappyBlocks.LOG.info("[selftest] {}: {} landings", name, landed);
+                    return landed == items.length ? null : landed + " landings of " + items.length;
+                }).server(srv -> cmd(srv, "tick rate 20")).waitTicks(10);
+            }
+        }
+        s.run(mc -> {
+            Config.get().landingStyle = "hop";
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> {
+            cmd(srv, "kill @e[type=item]");
+            platform(srv);
+        });
+    }
+
     private static void twirlClip(Script s) {
         String[] targets = {"2 " + Y + " 0", "0 " + (Y + 1) + " 1", "-2 " + (Y + 1) + " 1"};
         String[] blocks = {"pumpkin", "bookshelf", "deepslate_redstone_ore"};

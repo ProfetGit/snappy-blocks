@@ -53,6 +53,8 @@ final class PresetScene extends Preview {
     private static void copy(Config from, Config to) {
         to.enabled = from.enabled;
         to.pop = from.pop;
+        to.popStyle = from.popStyle;
+        to.landingStyle = from.landingStyle;
         to.pulse = from.pulse;
         to.pulseStyle = from.pulseStyle;
         to.pulseSpeed = from.pulseSpeed;
