@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Copy Snappy Blocks' render engine into Snappy Doors (Snappy Blocks is canonical), with the renames applied.
-sync_engine.py            write the copies and mods/SnappyDoors/dev/engine.lock
-sync_engine.py --check    exit 1 on drift, a leftover Snappy Blocks name, or a synced mixin missing from the mixin config
-sync_engine.py --list     print the manifest"""
+"""Copy Snappy Blocks' render engine into another mod (Snappy Blocks is canonical), with the renames applied.
+sync_engine.py [--target <Mod>]            write the copies and mods/<Mod>/dev/engine.lock (default target SnappyDoors)
+sync_engine.py [--target <Mod>] --check    exit 1 on drift, a leftover Snappy Blocks name, or a synced mixin missing
+                                           from the mixin config
+sync_engine.py --list                      print the manifest
+Renames come from the target's gradle.properties: mod.id (snappy_blocks), mod.name (Snappy Blocks), the folder name
+(SnappyBlocks) and its lower case (the package, snappyblocks)."""
 import hashlib
 import json
 import re
@@ -13,21 +16,42 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC_MOD = HERE.parent
 WS_MODS = SRC_MOD.parent
-DST_MOD = WS_MODS / "SnappyDoors"
 SRC_JAVA = SRC_MOD / "src/main/java"
-DST_JAVA = DST_MOD / "src/main/java"
 BASE = "io/github/profetgit/snappyblocks/"
 HEADER = "// SYNCED from mods/SnappyBlocks by dev/sync_engine.py: do not edit, change the source and re-run.\n"
-RENAMES = [
-    ("snappyblocks", "snappydoors"),
-    ("snappy_blocks", "snappy_doors"),
-    ("SnappyBlocks", "SnappyDoors"),
-    ("Snappy Blocks", "Snappy Doors"),
-]
 LEFTOVER = re.compile(r"snappy.?blocks", re.I)
-LOCK = DST_MOD / "dev/engine.lock"
-MIXIN_JSON = DST_MOD / "src/main/resources/snappy_doors.mixins.json"
-MIXIN_PLUGIN = "io.github.profetgit.snappydoors.mixin.MixinPlugin"
+DST_MOD = DST_JAVA = LOCK = MIXIN_JSON = None
+MIXIN_PLUGIN = ""
+RENAMES = []
+
+
+def props(mod):
+    out = {}
+    for line in (mod / "gradle.properties").read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def set_target(name):
+    global DST_MOD, DST_JAVA, LOCK, MIXIN_JSON, MIXIN_PLUGIN, RENAMES
+    DST_MOD = WS_MODS / name
+    if not (DST_MOD / "gradle.properties").exists():
+        sys.exit(f"no mod at {DST_MOD}")
+    p = props(DST_MOD)
+    mod_id, display, pkg = p["mod.id"], p["mod.name"], name.lower()
+    DST_JAVA = DST_MOD / "src/main/java"
+    LOCK = DST_MOD / "dev/engine.lock"
+    MIXIN_JSON = DST_MOD / f"src/main/resources/{mod_id}.mixins.json"
+    MIXIN_PLUGIN = f"io.github.profetgit.{pkg}.mixin.MixinPlugin"
+    RENAMES = [
+        ("snappyblocks", pkg),
+        ("snappy_blocks", mod_id),
+        ("SnappyBlocks", name),
+        ("Snappy Blocks", display),
+    ]
+
 
 ENGINE = [
     "pop/Hidden.java",
@@ -118,6 +142,15 @@ def mixin_problems(gen):
 
 def main():
     args = sys.argv[1:]
+    target = "SnappyDoors"
+    if "--target" in args:
+        i = args.index("--target")
+        if i + 1 >= len(args):
+            print(__doc__)
+            return 2
+        target = args[i + 1]
+        del args[i:i + 2]
+    set_target(target)
     if args == ["--list"]:
         print("\n".join(manifest()))
         return 0
