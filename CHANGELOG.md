@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.0.78 — 2026-12-03
+## 0.0.79 — 2026-12-03
 
 - Two new placing animations: Twirl (the block spins into place) and Drop (it falls and wobbles like jelly). Pick one under the placing animation setting, and see each in the settings preview.
 - Dropped items now land like slime: they stretch while falling and squash when they hit the ground. The old small hop is still there under Item landing.
 - Fixed seeing through the world: with Sodium, mining with the Shake animation (or placing and breaking next to a chunk edge) could leave a see-through gap beside the block.
 - Fixed dark and black patches round a block while it is still on its way into place, including with Sodium or Embeddium and smooth lighting off.
 - Fixed block particles turning black when you place a block over them.
+- The title screen no longer asks you to report a crash. The Report bug button in the settings stays.
 - On Fabric 26.x, a bursting or twirling block keeps the exact colour and light of the block that stood there, also with shaders.
 
 ## 0.0.69

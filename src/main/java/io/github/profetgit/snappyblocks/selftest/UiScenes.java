@@ -753,11 +753,10 @@ final class UiScenes {
         bugV2(s);
     }
 
-    // Guided fields, greyed Send, version in the title, View report, saved draft, IME area, Ko-fi, crash prompt.
+    // Guided fields, greyed Send, version in the title, View report, saved draft, IME area, Ko-fi.
     private static void bugV2(Script s) {
         List<java.net.URI> opened = new ArrayList<>();
         java.util.function.Consumer<java.net.URI>[] prevOpener = new java.util.function.Consumer[1];
-        Path[] crash = new Path[1];
         s.run(mc -> {
                 prevOpener[0] = ProfetSettings.uriOpener;
                 ProfetSettings.uriOpener = opened::add;
@@ -841,66 +840,12 @@ final class UiScenes {
             .run(mc -> {
                 mc.gui.setScreen(null);
                 ProfetSettings.debugResetBugState();
-                try {
-                    Path dir = mc.gameDirectory.toPath().resolve("crash-reports");
-                    Files.createDirectories(dir);
-                    crash[0] = dir.resolve("crash-2000-01-01_00.00.00-client.txt");
-                    Files.writeString(crash[0], "---- Minecraft Crash Report ----\n// Test fixture\n\nTime: 2000-01-01\nDescription: Rendering overlay\n\n"
-                        + "java.lang.NullPointerException: test\n\tat io.github.profetgit.snappyblocks.pop.Pops.tick(Pops.java:1)\n\n"
-                        + "A detailed walkthrough of the error, its code path and all known details is as follows:\n-- System Details --\nFabric Mods: tidypockets\n");
-                    long start = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
-                    Files.setLastModifiedTime(crash[0], java.nio.file.attribute.FileTime.fromMillis(start - 60_000));
-                } catch (IOException ex) {
-                    throw new RuntimeException(ex);
-                }
-                mc.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             })
-            .waitTicks(40)
-            .check("bug v2: the title screen offers to report the crash", mc -> toast(mc) != null ? null : "no crash toast on " + mc.gui.screen());
-        capture(s, "ui-crash-toast");
-        s.run(mc -> {
-                var t = toast(mc);
-                click(mc, t.getX() + t.getWidth() / 2, t.getY() + t.getHeight() / 2);
-            })
-            .waitTicks(20)
-            .check("bug v2: the crash toast opens the report with the crash attached", mc -> {
-                if (!ProfetSettings.isScreen(mc.gui.screen()) || !hub(mc).debugBugModalOpen()) return "screen " + mc.gui.screen();
-                String[] f = hub(mc).debugBugFields();
-                if (!f[0].startsWith("Crash: Rendering overlay")) return "title " + f[0];
-                String b = hub(mc).debugBugBody();
-                return b.contains("Latest crash report") && b.contains("snappyblocks.pop.Pops.tick") ? null : "crash not attached";
-            });
-        capture(s, "ui-crash-report");
-        s.run(mc -> {
-                UiInput.escape(hub(mc));
-                mc.gui.setScreen(null);
-                io.github.profetgit.profetsettings.CrashPrompt.rescanForTest();
-            })
-            .check("bug v2: a crash report is offered only once", mc -> io.github.profetgit.profetsettings.CrashPrompt.pending() ? "offered again" : null)
-            .run(mc -> {
-                // Forge and NeoForge list the mixins applied to each frame's class: another mod's crash in a class we mix into
-                try {
-                    Files.delete(crash[0]);
-                    crash[0] = crash[0].resolveSibling("crash-2000-01-01_00.00.01-client.txt");
-                    Files.writeString(crash[0], "---- Minecraft Crash Report ----\n// Test fixture\n\nTime: 2000-01-01\nDescription: Unexpected error\n\n"
-                        + "java.lang.IllegalStateException: Missing registry\n"
-                        + "\tat net.minecraft.client.renderer.LevelRenderer.m_109599_(LevelRenderer.java:1228) ~[client-1.20.1-srg.jar%23543!/:?] "
-                        + "{re:mixin,pl:mixin:APP:snappy_blocks.mixins.json:LevelRendererMixin from mod snappy_blocks,pl:mi...\n"
-                        + "\tat net.minecraft.client.main.Main.main(Main.java:218) [forge-47.4.28.jar:?] {re:classloading}\n\n"
-                        + "A detailed walkthrough of the error, its code path and all known details is as follows:\n-- System Details --\n");
-                    long start = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
-                    Files.setLastModifiedTime(crash[0], java.nio.file.attribute.FileTime.fromMillis(start - 30_000));
-                } catch (IOException ex) {
-                    throw new RuntimeException(ex);
-                }
-                io.github.profetgit.profetsettings.CrashPrompt.rescanForTest();
-            })
-            .check("bug v2: another mod's crash that only lists our mixins is not offered", mc -> io.github.profetgit.profetsettings.CrashPrompt.pending() ? "offered" : null)
             .run(mc -> mc.gui.setScreen(ConfigScreens.create(null)))
             .waitTicks(10)
             .run(mc -> press(mc, hub(mc).debugBugButton()))
             .waitTicks(10)
-            // what an older version's prompt left saved after offering that crash as ours
+            // what the removed crash prompt of an older version left saved
             .run(mc -> {
                 hub(mc).debugSetBugDraft("Crash: Unexpected error", "The game crashed.", "", "");
                 hub(mc).debugSaveBugDraft();
@@ -913,7 +858,7 @@ final class UiScenes {
             .waitTicks(10)
             .run(mc -> press(mc, hub(mc).debugBugButton()))
             .waitTicks(10)
-            .check("bug v2: an untouched crash draft about another mod's crash is dropped", mc -> {
+            .check("bug v2: an untouched crash prompt draft is dropped", mc -> {
                 String[] f = hub(mc).debugBugFields();
                 return String.join("", f).isEmpty() ? null : "kept " + String.join("|", f);
             })
@@ -924,17 +869,9 @@ final class UiScenes {
             .run(mc -> {
                 ProfetSettings.uriOpener = prevOpener[0];
                 ProfetSettings.debugResetBugState();
-                try {
-                    Files.deleteIfExists(crash[0]);
-                } catch (IOException ignored) {}
             });
     }
 
-    private static io.github.profetgit.profetsettings.CrashToast toast(Minecraft mc) {
-        if (mc.gui.screen() == null) return null;
-        for (var c : mc.gui.screen().children()) if (c instanceof io.github.profetgit.profetsettings.CrashToast t) return t;
-        return null;
-    }
 
     // In-game send through the report Worker: a local stand-in answers like the Worker; then an unreachable one.
     private static void bugDirect(Script s) {
