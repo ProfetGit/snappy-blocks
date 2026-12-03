@@ -1,11 +1,12 @@
 # Changelog
 
-## 0.0.82
+## 0.0.82 — 2026-12-03
 
 - Flowers, grass and other plants now play the placing animation with a shader pack on too (not yet on Minecraft 1.21.11 and 26.1.2, where they still just appear).
 - Plants you place by hand that can be built over, such as short grass, ferns, tall grass and dead bushes, now play the placing animation like flowers do.
 - Fixed see-through plants and other cut-out blocks from other mods flashing solid squares while placed, mined or broken on Forge 1.21.11.
 - Blocks on Sable's moving structures are now left without animation.
+- On Forge 1.20.1 and 1.21.1 (and NeoForge 1.20.1) the title screen no longer asks you to report a crash. 0.0.79 missed these.
 
 ## 0.0.79 — 2026-12-03
 
