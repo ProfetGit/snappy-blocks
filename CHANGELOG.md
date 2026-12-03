@@ -1,21 +1,13 @@
 # Changelog
 
-## 0.0.78
+## 0.0.78 — 2026-12-03
 
-- The slime-like landing is now the default for dropped items. The old small hop is still there under Item landing.
-- The settings previews now show the Twirl and Drop placing animations and both item landings.
-
-## 0.0.76
-
-- Two new placing animations: Twirl (the block spins into place) and Drop (it falls and wobbles like jelly). Pick one under the placing animation setting.
-- A new slime-like landing for dropped items, now the default: they stretch while falling and squash when they hit the ground. The old small hop is still there under Item landing.
+- Two new placing animations: Twirl (the block spins into place) and Drop (it falls and wobbles like jelly). Pick one under the placing animation setting, and see each in the settings preview.
+- Dropped items now land like slime: they stretch while falling and squash when they hit the ground. The old small hop is still there under Item landing.
+- Fixed seeing through the world: with Sodium, mining with the Shake animation (or placing and breaking next to a chunk edge) could leave a see-through gap beside the block.
 - Fixed dark and black patches round a block while it is still on its way into place, including with Sodium or Embeddium and smooth lighting off.
 - Fixed block particles turning black when you place a block over them.
-
-## 0.0.72
-
-- Fixed seeing through the world: with Sodium, mining with the Shake animation (or placing and breaking next to a chunk edge) could leave a see-through gap beside the block.
-- On Fabric 26.x, a bursting or twirling block now keeps the exact colour and light of the block that stood there, also with shaders.
+- On Fabric 26.x, a bursting or twirling block keeps the exact colour and light of the block that stood there, also with shaders.
 
 ## 0.0.69
 
