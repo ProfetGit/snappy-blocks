@@ -1,5 +1,10 @@
 package io.github.profetgit.snappyblocks.ui;
 
+import org.joml.Matrix4f;
+import io.github.profetgit.snappyblocks.pop.Pops;
+import io.github.profetgit.snappyblocks.pop.Place;
+import io.github.profetgit.snappyblocks.Compat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.profetgit.profetsettings.Ctx;
 import io.github.profetgit.profetsettings.Gfx;
 import io.github.profetgit.profetsettings.Preview;
@@ -194,6 +199,32 @@ abstract class SnappyScene extends Preview {
         }
     }
 
+    // ---- placing ----
+
+    /** How far a scene stands lower so a Twirl hop or a Drop fall stays inside the box. */
+    static int headroom(int twirl, int drop) {
+        return switch (Place.style()) {
+            case POP -> 0;
+            case TWIRL -> twirl;
+            case DROP -> drop;
+        };
+    }
+
+    // where the chosen placing animation (Twirl, Drop) has a block {@code t} ticks after it was placed on the ground;
+    // null for Pop, once it has arrived, and with the effect off
+    static Matrix4f arriving(double t, boolean pop, boolean beside) {
+        Place.Style style = Place.style();
+        if (!pop || style == Place.Style.POP || t < 0 || t >= Place.ticks(style)) return null;
+        PoseStack ps = new PoseStack();
+        Place.move(ps, style, Direction.DOWN, Direction.EAST, beside, false, 0, t);
+        return new Matrix4f(ps.last().pose());
+    }
+
+    // the same block's size while it is not on that path: along the pop's curve, or whole
+    static double popped(double t, boolean pop) {
+        return pop && Place.style() == Place.Style.POP ? Pops.scale(t) : 1;
+    }
+
     // ---- drops ----
 
     // the broken block's drop {@code t} ticks after the break: with Item drops on it ({@code fx}) it waits for the burst
@@ -203,7 +234,7 @@ abstract class SnappyScene extends Preview {
         double open = Bursts.revealAfter(false);
         if (fx && burst && t < open) return;
         double[] e = fall(0.1, 0.35, 0.045, 0.2, t);
-        double[] pose = fx ? landing(e[2]) : new double[] {1, 1, 0};
+        double[] pose = fx ? landing(0.2, t, e[2]) : new double[] {1, 1, 0};
         double pull = fx && burst ? Bursts.springBack((t - open) / Bursts.dropSpringTicks()) : 0;
         double y = e[1] + pose[2] + bob(t);
         float gx = Diorama.sx(cx, e[0], 0.35), gy = Diorama.sy(floor, e[0], 0, 0.35);
@@ -245,10 +276,30 @@ abstract class SnappyScene extends Preview {
         return new double[] {px + (x - px) * a, py + (y - py) * a, landed < 0 || t < landed ? -1 : t - landed};
     }
 
-    // the landing squash and hop {@code since} ticks after touchdown: {width, height, lift in blocks}
-    static double[] landing(double since) {
-        double[] p = since < 0 ? null : ItemFx.landing(since);
+    // how an item thrown upwards at {@code vy} looks {@code t} ticks later, {@code since} ticks after touchdown (below 0 in
+    // the air): {width, height, lift in blocks}; a hop, or slime that stretches as it falls and squashes where it lands
+    static double[] landing(double vy, double t, double since) {
+        boolean slime = ItemFx.slimy() && !Compat.landAside;
+        double[] p = null;
+        if (slime && since >= 0) {
+            // the last tick in the air
+            double down = down(vy, (int) Math.round(t - since) - 1);
+            p = ItemFx.slime(since, ItemFx.hitFor(down), ItemFx.stretchFor(down));
+        } else if (slime && !Config.get().calm) {
+            int tick = (int) t;
+            double a = tick < 2 ? 0 : ItemFx.stretchFor(down(vy, tick)), b = tick < 1 ? 0 : ItemFx.stretchFor(down(vy, tick + 1));
+            double s = (a + (b - a) * (t - tick)) * Config.get().amplitude();
+            p = new double[] {1 / Math.sqrt(1 + s), 1 + s, 0};
+        } else if (since >= 0) {
+            p = ItemFx.landing(since);
+        }
         return p == null ? new double[] {1, 1, 0} : p;
+    }
+
+    // vanilla's downward speed of that item after {@code ticks} ticks in the air, blocks a tick
+    private static double down(double vy, int ticks) {
+        for (int i = 0; i < ticks; i++) vy = (vy - 0.04) * 0.98;
+        return -vy;
     }
 
     // ---- captions and keys ----

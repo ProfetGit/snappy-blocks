@@ -8,6 +8,7 @@ import io.github.profetgit.snappyblocks.burst.Bursts;
 import io.github.profetgit.snappyblocks.item.Ghosts;
 import io.github.profetgit.snappyblocks.pop.Pops;
 import io.github.profetgit.snappyblocks.pulse.Pulses;
+import org.joml.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -28,6 +29,9 @@ final class GeneralScene extends SnappyScene {
         Diorama.Look look = new Diorama.Look(tex("oak_planks"), side, side);
         int ox = x + (w - Diorama.W) / 2;
         float cx = ox + Diorama.AX, floor = y + Diorama.AY;
+        // room above the block for a placing animation that lifts it
+        int dy = headroom(9, 18);
+        floor += dy;
         Config k = Config.get();
         String off = off("all", true, false);
         Diorama.backdrop(g, ox, y);
@@ -47,18 +51,24 @@ final class GeneralScene extends SnappyScene {
         if (drop && covered) drop(g, cx, floor, books, 3, t, size, items, burst);
         if (time >= PLACE && t < 0) {
             int hit = time < HIT1 ? -1 : Math.min(HITS - 1, (int) ((time - HIT1) / EVERY));
-            double s = pop ? Pops.scale((time - PLACE) / MS) : 1;
+            Matrix4f m = arriving((time - PLACE) / MS, pop, false);
+            double s = popped((time - PLACE) / MS, pop);
             double[] moved = hit >= 0 && pulse ? Pulses.mined(Pulses.style(), Direction.EAST, (time - HIT1) / MS,
                 (time - HIT1 - hit * EVERY) / MS, hit) : null;
-            Diorama.shadow(g, cx, floor, (float) s);
-            g.pushScale(cx, floor, (float) s, (float) s);
-            Diorama.mined(g, cx, floor, look, moved, hit < 0 ? -1 : 2 + hit * 3);
-            g.pop();
+            if (m != null && moved == null) {
+                Diorama.posedShadow(g, cx, floor, m);
+                Diorama.posed(g, cx, floor, look, m);
+            } else {
+                Diorama.shadow(g, cx, floor, (float) s);
+                g.pushScale(cx, floor, (float) s, (float) s);
+                Diorama.mined(g, cx, floor, look, moved, hit < 0 ? -1 : 2 + hit * 3);
+                g.pop();
+            }
         } else if (shape != null) {
             Diorama.block(g, cx, floor, look, shape, -1);
         }
         if (drop && !covered) drop(g, cx, floor, books, 3, t, size, items, burst);
-        tool.draw(g, ox, y, swing(time, HIT1, BREAK, true));
+        tool.draw(g, ox, y + dy, swing(time, HIT1, BREAK, true));
         chips(g, cx, floor, side, time, pulse, burst, gone, true);
         if (!mod) Diorama.note(g, x, y, w, h, off);
         boolean attack = time >= HIT1 - RAISE;

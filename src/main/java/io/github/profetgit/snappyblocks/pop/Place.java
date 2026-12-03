@@ -96,61 +96,66 @@ public final class Place {
 
     /** Moves the pose (at the block's corner) to where the animation has the block {@code t} ticks after placing. */
     static void apply(PoseStack ps, Pops.Pop p, double t) {
-        double travel = travel(p.style), end = ticks(p.style);
+        move(ps, p.style, p.support, p.side, p.tight, p.blocked, p.anchor, t);
+    }
+
+    /** The same for any block (the settings preview): what it stands on, the side a wobble leans to, its surroundings. */
+    public static void move(PoseStack ps, Style style, Direction support, Direction side, boolean tight, boolean blocked, int anchor, double t) {
+        double travel = travel(style), end = ticks(style);
         if (t >= end) return;
         t = Math.max(0, t);
         double amp = Math.min(1.3, Config.get().amplitude());
-        ps.translate(0, p.anchor, 0);
+        ps.translate(0, anchor, 0);
         if (t < travel) {
             double u = t / travel;
-            switch (p.style) {
-                case TWIRL -> twirl(ps, p, u, amp);
-                case DROP -> fall(ps, p, u, amp);
+            switch (style) {
+                case TWIRL -> twirl(ps, support, tight, u, amp);
+                case DROP -> fall(ps, support, side, blocked, u, amp);
                 default -> {
                 }
             }
         } else {
             double v = (t - travel) / (end - travel);
             double jelly = -Tune.get(JELLY) * amp * Math.sin(3 * Math.PI * v) * Math.pow(1 - v, 1.5);
-            switch (p.style) {
-                case TWIRL -> squash(ps, p.support, jelly);
+            switch (style) {
+                case TWIRL -> squash(ps, support, jelly);
                 case DROP -> {
-                    if (p.support == Direction.DOWN) {
+                    if (support == Direction.DOWN) {
                         double wobble = Math.toRadians(Tune.get(WOBBLE)) * amp * Math.sin(4 * Math.PI * v) * (1 - v) * (1 - v);
-                        rock(ps, p.side, p.blocked ? wobble * 0.25 : wobble);
+                        rock(ps, side, blocked ? wobble * 0.25 : wobble);
                     }
-                    squash(ps, p.support, jelly);
+                    squash(ps, support, jelly);
                 }
                 default -> {
                 }
             }
         }
-        ps.translate(0, -p.anchor, 0);
+        ps.translate(0, -anchor, 0);
     }
 
-    private static void twirl(PoseStack ps, Pops.Pop p, double u, double amp) {
+    private static void twirl(PoseStack ps, Direction support, boolean tight, double u, double amp) {
         double start = 1 - 0.5 * Math.min(1, amp);
         double size = start + (1 - start) * out(u / 0.6);
         // beside a full block it stays small until the turn is nearly done, so its corners keep clear
-        if (p.tight) size = Math.min(size, 0.72 + 0.28 * u * u * u * u);
+        if (tight) size = Math.min(size, 0.72 + 0.28 * u * u * u * u);
         double yaw = -Math.toRadians(Tune.get(TURN)) * Math.min(1.2, amp) * Math.pow(1 - u, 1.8);
         double lift = Tune.get(LIFT) * amp * 4 * u * (1 - u);
         double stretch = 0.1 * amp * Math.sin(Math.PI * u);
-        ps.translate(-p.support.getStepX() * lift, -p.support.getStepY() * lift, -p.support.getStepZ() * lift);
+        ps.translate(-support.getStepX() * lift, -support.getStepY() * lift, -support.getStepZ() * lift);
         ps.translate(0.5, 0.5, 0.5);
         ps.rotateAround(new Quaternionf().rotationY((float) yaw), 0, 0, 0);
         ps.scale((float) (size * (1 - 0.5 * stretch)), (float) (size * (1 + stretch)), (float) (size * (1 - 0.5 * stretch)));
         ps.translate(-0.5, -0.5, -0.5);
     }
 
-    private static void fall(PoseStack ps, Pops.Pop p, double u, double amp) {
+    private static void fall(PoseStack ps, Direction support, Direction side, boolean blocked, double u, double amp) {
         double height = Tune.get(HEIGHT) * amp * (1 - u * u);
-        ps.translate(-p.support.getStepX() * height, -p.support.getStepY() * height, -p.support.getStepZ() * height);
-        if (p.support == Direction.DOWN) {
+        ps.translate(-support.getStepX() * height, -support.getStepY() * height, -support.getStepZ() * height);
+        if (support == Direction.DOWN) {
             double tilt = -Math.toRadians(Tune.get(WOBBLE)) * 0.7 * amp * Math.sin(Math.PI * u);
-            rock(ps, p.side, p.blocked ? tilt * 0.25 : tilt);
+            rock(ps, side, blocked ? tilt * 0.25 : tilt);
         }
-        squash(ps, p.support, 0.14 * amp * Math.sin(Math.PI * u));
+        squash(ps, support, 0.14 * amp * Math.sin(Math.PI * u));
         double size = 0.75 + 0.25 * out(u / 0.5);
         ps.translate(0.5, 0.5, 0.5);
         ps.scale((float) size, (float) size, (float) size);

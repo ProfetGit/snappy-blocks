@@ -27,7 +27,7 @@ import net.minecraft.resources.Identifier;
 // Scene "ui" (only when named; run at 1920x1080): Snappy Blocks in the shared Profet settings screen, every option
 // through the real mouse, every preview at fixed moments, and, with Tidy Pockets installed too, both mods in one screen.
 final class UiScenes {
-    private static final String SWITCHES = "enabled calm pop chips cubes items pickup";
+    private static final String SWITCHES = "enabled calm chips cubes items pickup";
     private static String opening, openingTidy;
     private static List<Object> openingTidyValues;
 
@@ -69,7 +69,7 @@ final class UiScenes {
                     if (o.label.startsWith("snappy_blocks.") || o.desc.startsWith("snappy_blocks.")) return "untranslated " + o.key;
                     if (o.desc.startsWith("Format error")) return "bad format in " + o.key;
                 }
-                return String.join(" ", keys).equals("enabled intensity calm pop popSpeed pulseStyle pulseSpeed pulseStrength breakStyle breakSpeed breakStrength chips placeEffect placeStrength cubes items pickup") ? null : "keys " + keys;
+                return String.join(" ", keys).equals("enabled intensity calm popStyle popSpeed pulseStyle pulseSpeed pulseStrength breakStyle breakSpeed breakStrength chips placeEffect placeStrength cubes items landingStyle pickup") ? null : "keys " + keys;
             })
             .check("ui: the listed mods are the installed Profet mods", mc -> {
                 List<String> ids = hub(mc).debugMods().stream().map(m -> m.id).toList();
@@ -118,6 +118,18 @@ final class UiScenes {
         preview(s, "breakStyle", "burst", "", 150, 500, 700, 900, 1000, 1240, 1325, 1370, 1420, 1500, 1650, 1900, 2000, 2800, 3480, 3660, 3750);
         preview(s, "items", "drops", "", 100, 260, 320, 380, 500, 800, 860, 1400, 1900, 2460, 2800, 3370, 3550);
         preview(s, "pickup", "pickup", "", 100, 300, 560, 700, 1100, 1200, 1260, 1330, 1420, 1520, 2000, 2550);
+        for (String style : new String[] {"twirl", "drop"}) {
+            s.run(mc -> Config.get().popStyle = style);
+            preview(s, "popStyle", "pop", "-" + style, 320, 380, 440, 500, 570, 660, 760, 1300, 1380, 1460, 1560, 1700, 2780);
+            preview(s, "enabled", "general", "-pop" + style, 150, 300, 450, 600);
+        }
+        s.run(mc -> {
+            reset();
+            Config.get().landingStyle = "hop";
+        });
+        preview(s, "landingStyle", "drops", "-hop", 800, 860, 900, 960, 1900);
+        s.run(mc -> reset());
+        preview(s, "landingStyle", "drops", "-slime", 560, 640, 700, 760, 800, 860, 900, 960, 1040, 1140, 1300, 1900);
         for (String style : new String[] {"twirl"}) {
             s.run(mc -> Config.get().breakStyle = style);
             preview(s, "breakStyle", "burst", "-" + style, 1340, 1400, 1450, 1500, 1560, 1620, 1700, 1900);
@@ -263,6 +275,17 @@ final class UiScenes {
             s.run(mc -> reset());
             dense(s, "enabled", "general", 3500);
             dense(s, "popStyle", "pop", 3000);
+            for (String style : new String[] {"twirl", "drop"}) {
+                s.run(mc -> Config.get().popStyle = style);
+                dense(s, "popStyle", "pop", style, 3000);
+                dense(s, "enabled", "general", "pop" + style, 3500);
+            }
+            s.run(mc -> {
+                reset();
+                Config.get().landingStyle = "hop";
+            });
+            dense(s, "landingStyle", "drops", "hop", 3600);
+            s.run(mc -> reset());
             dense(s, "pulseStyle", "pulse", 2600);
             dense(s, "breakStyle", "burst", 4000);
             dense(s, "items", "drops", 3600);
@@ -380,12 +403,17 @@ final class UiScenes {
     }
 
     private static void dense(Script s, String key, String kind, int period) {
-        preview(s, key, kind, "-dense", 0);
+        dense(s, key, kind, "", period);
+    }
+
+    private static void dense(Script s, String key, String kind, String variant, int period) {
+        String name = variant.isEmpty() ? kind : kind + "_" + variant;
+        preview(s, key, kind, "-dense" + variant, 0);
         for (int i = 0; i < period * 60 / 1000; i++) {
             int t = i * 1000 / 60;
             s.run(mc -> {
                     Preview.debugTime = t;
-                    SelfTest.startCapture(String.format("ui-dense-%s-%04d", kind, t), 1);
+                    SelfTest.startCapture(String.format("ui-dense-%s-%04d", name, t), 1);
                 })
                 .until("ui: dense frame written", 40, mc -> !SelfTest.capturing());
         }
@@ -402,6 +430,27 @@ final class UiScenes {
                 && file().contains("\"" + key + "\":" + !was[0]) ? null : "value " + setting(mc, SnappyBlocks.ID, key).getBool() + " file " + file());
             click(s, key, -1f);
             s.check("ui: the " + key + " switch changes it back", mc -> setting(mc, SnappyBlocks.ID, key).getBool() == was[0] ? null : "stuck");
+        }
+        s.run(mc -> {
+            Config.get().pop = true;
+            Config.get().popStyle = "pop";
+            Config.get().landingStyle = "slime";
+            // an arrow row steps from the value it was built with
+            mc.gui.setScreen(ConfigScreens.create(null));
+        }).waitTicks(30);
+        for (String want : new String[] {"twirl", "drop", "off", "pop"}) {
+            click(s, "popStyle", 1f);
+            s.check("ui: the placing-animation arrow picks " + want + " and saves it", mc -> {
+                Config k = Config.get();
+                boolean picked = want.equals("off") ? !k.pop : k.pop && k.popStyle.equals(want);
+                return picked && file().contains(want.equals("off") ? "\"pop\":false" : "\"popStyle\":\"" + want + "\"") ? null
+                    : "pop " + k.pop + " style " + k.popStyle;
+            });
+        }
+        for (String want : new String[] {"hop", "slime"}) {
+            click(s, "landingStyle", 1f);
+            s.check("ui: the item-landing arrow picks " + want + " and saves it", mc -> Config.get().landingStyle.equals(want)
+                && file().contains("\"landingStyle\":\"" + want + "\"") ? null : "landing " + Config.get().landingStyle);
         }
         for (String want : new String[] {"shake", "wobble", "off", "pulse"}) {
             click(s, "pulseStyle", 1f);
@@ -1039,6 +1088,11 @@ final class UiScenes {
         Config d = new Config();
         c.enabled = d.enabled;
         c.pop = d.pop;
+        c.popStyle = d.popStyle;
+        c.popSpeed = d.popSpeed;
+        c.pulseSpeed = d.pulseSpeed;
+        c.breakSpeed = d.breakSpeed;
+        c.landingStyle = d.landingStyle;
         c.pulse = d.pulse;
         c.pulseStyle = d.pulseStyle;
         c.pulseStrength = d.pulseStrength;

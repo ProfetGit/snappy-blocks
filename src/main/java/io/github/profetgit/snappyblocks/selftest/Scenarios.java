@@ -583,7 +583,7 @@ final class Scenarios {
             }
         }
         s.run(mc -> {
-            Config.get().landingStyle = "hop";
+            Config.get().landingStyle = "slime";
             if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
         }).server(srv -> {
             cmd(srv, "kill @e[type=item]");

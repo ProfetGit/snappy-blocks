@@ -154,14 +154,14 @@ public final class ItemFx {
                 t.air++;
                 double down = -e.getDeltaMovement().y;
                 boolean wet = e.isInWater() || e.isInLava();
-                t.stretch = wet || t.air < 2 ? 0 : (float) Math.min(Tune.get(SLIME_STRETCH), Math.max(0, (down - 0.1) * 0.8));
+                t.stretch = wet || t.air < 2 ? 0 : (float) stretchFor(down);
                 t.fall = wet ? 0 : Math.max(0, down);
                 continue;
             }
             if (t.air >= Tune.get(LAND_AIR) && now - t.lastLand >= LAND_GAP && !Compat.landAside && landable(level, e)) {
                 t.landedAt = Clock.now();
                 t.lastLand = now;
-                t.hit = Math.min(1, Math.max(0.35, t.fall / 0.45));
+                t.hit = (float) hitFor(t.fall);
                 t.hitStretch = t.stretch;
                 landings++;
                 if (sound < SOUNDS_PER_TICK && sound(level, e)) sound++;
@@ -300,6 +300,16 @@ public final class ItemFx {
         double part = now - Math.floor(now);
         double s = (t.stretch0 + (t.stretch - t.stretch0) * part) * Config.get().amplitude();
         if (s > 0.001) state.squash(state.sxz * (float) (1 / Math.sqrt(1 + s)), state.sy * (float) (1 + s));
+    }
+
+    /** The slime stretch of an item falling {@code down} blocks a tick. */
+    public static double stretchFor(double down) {
+        return Math.min(Tune.get(SLIME_STRETCH), Math.max(0, (down - 0.1) * 0.8));
+    }
+
+    /** How hard a landing after falling {@code down} blocks a tick is, 0.35..1. */
+    public static double hitFor(double down) {
+        return Math.min(1, Math.max(0.35, down / 0.45));
     }
 
     public static boolean slimy() {

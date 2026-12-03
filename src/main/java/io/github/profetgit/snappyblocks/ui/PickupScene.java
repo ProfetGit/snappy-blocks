@@ -102,7 +102,7 @@ final class PickupScene extends SnappyScene {
     // the ground in blocks}
     private static double[] ground(float floor, double t, boolean lands) {
         double[] e = fall(0, HEIGHT, 0, 0, t);
-        double[] pose = lands ? landing(e[2]) : new double[] {1, 1, 0};
+        double[] pose = lands ? landing(0, t, e[2]) : new double[] {1, 1, 0};
         double up = e[1] + pose[2] + (e[2] < 0 ? 0 : bob(e[2]));
         return new double[] {floor - 2 - up * Diorama.TALL - Diorama.ITEM_HALF * pose[1], pose[0], pose[1], up};
     }

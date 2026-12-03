@@ -10,6 +10,7 @@ import java.util.Random;
 import io.github.profetgit.snappyblocks.pulse.Pulses;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -176,6 +177,42 @@ final class Diorama {
         int out = 0xFF000000;
         for (int shift = 0; shift < 24; shift += 8) out |= Math.round((a >> shift & 255) * (1 - k) + (b >> shift & 255) * k) << shift;
         return out;
+    }
+
+    // each face's corners as seen from outside (texture origin, end of its u axis, end of its v axis), in a block's own
+    // 0..1 cube: top, +z, +x, -z, -x, bottom
+    private static final int[][] FACES = {{0, 1, 0, 1, 1, 0, 0, 1, 1}, {0, 1, 1, 1, 1, 1, 0, 0, 1}, {1, 1, 1, 1, 1, 0, 1, 0, 1},
+        {1, 1, 0, 0, 1, 0, 1, 0, 0}, {0, 1, 0, 0, 1, 1, 0, 0, 0}, {0, 0, 1, 1, 0, 1, 0, 0, 0}};
+
+    // the block moved by {@code pose}, a placing animation's transform at the block's corner: the faces that look at the
+    // stage's camera, along (1, 0.8, 1), each lit by where it points
+    static void posed(Gfx g, float cx, float floor, Look look, Matrix4f pose) {
+        Vector3f o = new Vector3f(), u = new Vector3f(), v = new Vector3f(), n = new Vector3f();
+        for (int i = 0; i < FACES.length; i++) {
+            int[] f = FACES[i];
+            pose.transformPosition(o.set(f[0], f[1], f[2]));
+            pose.transformPosition(u.set(f[3], f[4], f[5]));
+            pose.transformPosition(v.set(f[6], f[7], f[8]));
+            new Vector3f(v).sub(o).cross(new Vector3f(u).sub(o), n);
+            if (n.lengthSquared() < 1e-10f) continue;
+            n.normalize();
+            if (n.x + 0.8f * n.y + n.z <= 0.02f) continue;
+            boolean flat = Math.abs(n.y) > 0.7f;
+            float k = Math.max(0, Math.min(1, (n.x - n.z + 1) / 2));
+            Identifier tex = i == 0 || i == 5 ? look.top() : i % 2 == 1 ? look.left() : look.right();
+            float ox = sx(cx, o.x - 0.5, o.z - 0.5), oy = sy(floor, o.x - 0.5, o.y, o.z - 0.5);
+            face(g, tex, null, flat ? SHADE_TOP : k < 0.5f ? SHADE_LEFT : SHADE_RIGHT, 64, flat ? 64 : 80,
+                flat ? LIT_TOP : mix(LIT_LEFT, LIT_RIGHT, k), ox, oy, sx(cx, u.x - 0.5, u.z - 0.5) - ox,
+                sy(floor, u.x - 0.5, u.y, u.z - 0.5) - oy, sx(cx, v.x - 0.5, v.z - 0.5) - ox, sy(floor, v.x - 0.5, v.y, v.z - 0.5) - oy);
+        }
+    }
+
+    // the moved block's contact shadow: under its middle, smaller while it is small or in the air
+    static void posedShadow(Gfx g, float cx, float floor, Matrix4f pose) {
+        Vector3f mid = pose.transformPosition(new Vector3f(0.5f, 0.5f, 0.5f));
+        Vector3f edge = pose.transformDirection(new Vector3f(1, 0, 0));
+        double lift = Math.min(1, Math.max(0, mid.y - 0.5));
+        shadow(g, sx(cx, mid.x - 0.5, mid.z - 0.5), sy(floor, mid.x - 0.5, 0, mid.z - 0.5), (float) (Math.min(1.1, edge.length()) * (1 - 0.5 * lift)));
     }
 
     // one textured parallelogram from (ox, oy): the texture's u axis (ux, uy) and v axis (vx, vy), then its light

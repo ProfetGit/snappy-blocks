@@ -50,7 +50,7 @@ public final class Config {
     public boolean items = true;
     public boolean pickup = true;
     /** How a drop lands while `items` is on: "hop" or "slime" ({@code item/ItemFx}). */
-    public String landingStyle = "hop";
+    public String landingStyle = "slime";
     /** 50-150 (%), scales every amplitude. */
     public int intensity = 100;
     /** Reduced motion: amplitudes x0.3, no hit-stop, no hop. */

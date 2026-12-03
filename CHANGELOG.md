@@ -1,9 +1,14 @@
 # Changelog
 
+## 0.0.78
+
+- The slime-like landing is now the default for dropped items. The old small hop is still there under Item landing.
+- The settings previews now show the Twirl and Drop placing animations and both item landings.
+
 ## 0.0.76
 
 - Two new placing animations: Twirl (the block spins into place) and Drop (it falls and wobbles like jelly). Pick one under the placing animation setting.
-- A new slime-like landing for dropped items: they stretch while falling and squash when they hit the ground.
+- A new slime-like landing for dropped items, now the default: they stretch while falling and squash when they hit the ground. The old small hop is still there under Item landing.
 - Fixed dark and black patches round a block while it is still on its way into place, including with Sodium or Embeddium and smooth lighting off.
 - Fixed block particles turning black when you place a block over them.
 

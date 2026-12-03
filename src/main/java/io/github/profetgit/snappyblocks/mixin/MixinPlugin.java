@@ -101,6 +101,13 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 //? if >=26.3 || <26.2 {
         if (mixinClassName.endsWith(".SodiumMeshLive09Mixin")) return false;
 //?}
+        // on the other side of 26.2 these are empty placeholders: nothing to look for
+//? if >=26.2 {
+        if (mixinClassName.endsWith(".SodiumOldLightMixin")) return false;
+//?}
+//? if <26.2 {
+        /*if (mixinClassName.endsWith(".SodiumLightMixin")) return false;
+*///?}
         ClassNode node;
         try {
             node = MixinService.getService().getBytecodeProvider().getClassNode(targetClassName);

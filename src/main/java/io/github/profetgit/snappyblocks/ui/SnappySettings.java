@@ -87,7 +87,7 @@ public final class SnappySettings {
             bool("items", c -> c.items, (c, v) -> c.items = v).preview("drops"),
             Setting.choice("landingStyle", t("setting.landingStyle"), t("setting.landingStyle.desc"),
                 java.util.Arrays.stream(ItemFx.LANDINGS).map(e -> t("landing." + e)).toArray(String[]::new),
-                () -> ItemFx.slimy() ? 1 : 0, i -> Config.get().landingStyle = ItemFx.LANDINGS[i], 0).preview("drops"),
+                () -> ItemFx.slimy() ? 1 : 0, i -> Config.get().landingStyle = ItemFx.LANDINGS[i], 1).preview("drops"),
             bool("pickup", c -> c.pickup, (c, v) -> c.pickup = v).preview("pickup"));
         m.scene("general", d -> new GeneralScene()).scene("pop", d -> new PopScene()).scene("pulse", d -> new PulseScene())
             .scene("burst", d -> new BurstScene()).scene("chips", d -> new ChipsScene())

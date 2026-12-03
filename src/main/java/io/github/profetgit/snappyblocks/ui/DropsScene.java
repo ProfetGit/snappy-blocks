@@ -76,7 +76,7 @@ final class DropsScene extends SnappyScene {
     // ground in blocks, grown 0..1}, along vanilla's flight and the mod's spring out of the hand
     private static double[] flight(int ox, int y, float start, float floor, double speed, float t, boolean mod) {
         double[] e = fall(0, H0, speed, UP, t);
-        double[] pose = !mod || Compat.landAside ? new double[] {1, 1, 0} : landing(e[2]);
+        double[] pose = !mod || Compat.landAside ? new double[] {1, 1, 0} : landing(UP, t, e[2]);
         double up = e[1] + pose[2] + (e[2] < 0 ? 0 : bob(e[2]));
         double ix = start + e[0] * BLOCK, middle = floor - up * Diorama.TALL - Diorama.ITEM_HALF;
         double k = mod ? Bursts.springBack(t / ItemFx.throwTicks()) : 0;

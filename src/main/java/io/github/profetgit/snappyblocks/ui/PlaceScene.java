@@ -6,7 +6,7 @@ import io.github.profetgit.snappyblocks.Compat;
 import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.burst.Dust;
 import io.github.profetgit.snappyblocks.burst.Puff;
-import io.github.profetgit.snappyblocks.pop.Pops;
+import org.joml.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
@@ -24,7 +24,7 @@ final class PlaceScene extends SnappyScene {
         Identifier side = tex("sandstone");
         Diorama.Look look = new Diorama.Look(tex("sandstone_top"), side, side);
         int ox = x + (w - Diorama.W) / 2;
-        float cx = ox + Diorama.AX, floor = y + Diorama.AY;
+        float cx = ox + Diorama.AX, floor = y + Diorama.AY + headroom(9, 18);
         Config k = Config.get();
         Puff.Effect effect = Puff.effect();
         String off = off("placeEffect", effect != Puff.Effect.OFF, false);
@@ -37,11 +37,18 @@ final class PlaceScene extends SnappyScene {
         if (now == Puff.Effect.SHOCKWAVE) shockRing(g, cx, floor, color, age);
         effect(g, now, cx, floor, side, color, age, gone, false);
         if (shown) {
-            double s = pop ? Pops.scale((time - PLACE) / MS) : 1;
-            Diorama.shadow(g, cx, floor, (float) s);
-            g.pushScale(cx, floor, (float) s, (float) s);
-            Diorama.body(g, cx, floor, look, whole, -1);
-            g.pop();
+            double since = (time - PLACE) / MS;
+            Matrix4f m = arriving(since, pop, false);
+            if (m != null) {
+                Diorama.posedShadow(g, cx, floor, m);
+                Diorama.posed(g, cx, floor, look, m);
+            } else {
+                double s = popped(since, pop);
+                Diorama.shadow(g, cx, floor, (float) s);
+                g.pushScale(cx, floor, (float) s, (float) s);
+                Diorama.body(g, cx, floor, look, whole, -1);
+                g.pop();
+            }
         }
         effect(g, now, cx, floor, side, color, age, gone, true);
         if (time >= CLEAR && time < CLEARED) Diorama.curtain(g, x, y, w, h, (time - CLEAR) / (CLEARED - CLEAR - 30));
