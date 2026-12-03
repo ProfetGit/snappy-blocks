@@ -245,7 +245,7 @@ public final class Pulses {
         Pulse running = PULSES.get(pos.asLong());
         if (running != null && Clock.now() - (running.flows() ? running.fed : running.t0) < Math.max(0.5, Tune.get(TICKS))) return;
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null) return;
+        if (level == null || mc.player == null || Compat.onSubLevel(level, pos)) return;
         if (mc.player.distanceToSqr(Vec3.atCenterOf(pos)) > RANGE * RANGE) return;
         BlockState state = level.getBlockState(pos);
         if (Probe.empty(state)) return;

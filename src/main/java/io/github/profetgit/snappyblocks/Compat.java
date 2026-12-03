@@ -8,7 +8,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import io.github.profetgit.snappyblocks.platform.Platform.ModInfo;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 
 /**
  * Other mods that do one of our jobs (PRD §9): when one is installed, that feature of ours stands aside. Checked once
@@ -35,6 +38,8 @@ public final class Compat {
     public static boolean harvestSweep;
     /** Having a Blast hides explosion drops until its debris lands: those are left alone. */
     private static MethodHandle blastHidden;
+    /** Sable's "which moving structure holds this position": its blocks live far from where they are drawn. */
+    private static MethodHandle subLevelAt;
     /** Ids of the mods found (test hook), and how often a drop Having a Blast hides was left alone. */
     public static final List<String> found = new ArrayList<>();
     public static int blastSkips;
@@ -65,6 +70,18 @@ public final class Compat {
             if (id.equals("harvestsweep")) {
                 harvestSweep = true;
                 found(mod, "crop breaks are left to it");
+            }
+            if (id.equals("sable")) {
+                try {
+                    Class<?> api = Class.forName("dev.ryanhcode.sable.companion.SableCompanion");
+                    Class<?> access = Class.forName("dev.ryanhcode.sable.companion.SubLevelAccess");
+                    Object companion = api.getField("INSTANCE").get(null);
+                    subLevelAt = MethodHandles.publicLookup().findVirtual(api, "getContaining", MethodType.methodType(access, Level.class, Vec3i.class))
+                        .bindTo(companion).asType(MethodType.methodType(Object.class, Level.class, Vec3i.class));
+                    found(mod, "blocks on its sub-levels are left still");
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    SnappyBlocks.LOG.warn("Snappy Blocks: Sable found, but not its sub-level lookup ({})", e.toString());
+                }
             }
             if (id.equals("havingablast")) {
                 try {
@@ -101,6 +118,21 @@ public final class Compat {
     /** Whether a block left out of the chunk mesh really leaves it: with Sodium, only once one of the hooks has run. */
     public static boolean hideWorks() {
         return !sodiumPresent || io.github.profetgit.snappyblocks.pop.SodiumHidden.wired;
+    }
+
+    /**
+     * Whether the block is part of a Sable sub-level. Our copies are drawn at a block's own coordinates, which there are
+     * far from where Sable shows it, so such a block gets no animation of ours.
+     */
+    public static boolean onSubLevel(Level level, BlockPos pos) {
+        if (subLevelAt == null || level == null) return false;
+        try {
+            return (Object) subLevelAt.invokeExact(level, (Vec3i) pos) != null;
+        } catch (Throwable t) {
+            subLevelAt = null;
+            SnappyBlocks.LOG.warn("Snappy Blocks: Sable's sub-level lookup failed, no longer asked ({})", t.toString());
+            return false;
+        }
     }
 
     /** True while Having a Blast keeps this item hidden. */

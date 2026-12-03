@@ -1092,7 +1092,7 @@ final class UiScenes {
         throw new IllegalStateException("no mod " + id);
     }
 
-    private static List<Button> golems(Minecraft mc) {
+    static List<Button> golems(Minecraft mc) {
         List<Button> out = new ArrayList<>();
         for (var w : mc.gui.screen().children()) if (w instanceof Button b && b.getClass().getSimpleName().equals("GolemButton")) out.add(b);
         return out;

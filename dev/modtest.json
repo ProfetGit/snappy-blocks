@@ -393,6 +393,11 @@
     }
   },
   "addons": {
+    "forgery": {"profile": {"1.20.1": "/home/emppu/.cache/studio/addons/forgery-1.20.1"}, "mods": ["forgery-*.jar"], "packs": []},
+    "cutout": {"profile": "/home/emppu/Projects/Minecraft Datapacks/mods/SnappyBlocks/dev/cutout", "mods": [], "packs": ["sbcutout.zip"]},
+    "sable": {"profile": {"1.21.1": "/home/emppu/.cache/studio/addons/sable-1.21.1"}, "mods": ["sable-*.jar"], "packs": []},
+    "create": {"profile": {"1.20.1": "/home/emppu/.cache/studio/addons/create-1.20.1", "1.21.1": "/home/emppu/.cache/studio/addons/create-1.21.1"}, "mods": ["create-*.jar"], "packs": []},
+    "blurplus": {"profile": {"1.21.1": "/home/emppu/.cache/studio/addons/blurplus-1.21.1"}, "mods": ["blur-*.jar", "midnightlib-*.jar"], "packs": []},
     "embeddium": {
       "profile": {
         "1.21.1": "/home/emppu/.cache/studio/addons/embeddium-1.21.1",
@@ -524,6 +529,7 @@
     },
     "iris": {
       "profile": {
+        "26.1.2": "/home/emppu/.cache/studio/addons/iris-26.1.2",
         "26.2": "/home/emppu/.cache/studio/addons/iris-26.2",
         "1.21.1": "/home/emppu/.cache/studio/addons/iris-1.21.1",
         "1.20.1": "/home/emppu/.cache/studio/addons/iris-1.20.1",

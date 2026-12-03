@@ -83,6 +83,7 @@ final class Scenarios {
         if (Arrays.asList(only.split(",")).contains("placelight")) names.add("placelight");
         // a block placed over the chips of one just broken there, which lie inside the new block: only when named
         if (Arrays.asList(only.split(",")).contains("chiplight")) names.add("chiplight");
+        for (String r : ReportScenes.NAMES) if (Arrays.asList(only.split(",")).contains(r)) names.add(r);
         // a shaking block on a chunk-section edge, seen from the side: only when named (look at the frames)
         if (Arrays.asList(only.split(",")).contains("shakeedge")) names.add("shakeedge");
         for (String name : names) {
@@ -114,7 +115,10 @@ final class Scenarios {
                 case "placelight" -> placeLight(s);
                 case "chiplight" -> chipLight(s);
                 case "shakeedge" -> shakeEdge(s);
-                default -> ScaleScenes.add(s, name);
+                default -> {
+                    if (ReportScenes.NAMES.contains(name)) ReportScenes.add(s, name);
+                    else ScaleScenes.add(s, name);
+                }
             }
         }
         return s;

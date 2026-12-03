@@ -30,6 +30,11 @@
     "when": "<26.2"
   },
   {
+    "regex": "\\bVegetationBlock\\b",
+    "to": "BushBlock",
+    "when": "<1.21.2"
+  },
+  {
     "from": "getSelectedItem",
     "to": "getSelected",
     "when": "<1.21.2"

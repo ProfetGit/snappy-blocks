@@ -69,8 +69,10 @@ public abstract class MovingBlockFeatureRendererMixin {
 *///?} else if >=1.21.2 {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.profetgit.snappyblocks.pop.ForgeLayers;
 import io.github.profetgit.snappyblocks.pop.PopRenderState;
 import io.github.profetgit.snappyblocks.pop.ShaderPack;
 import java.util.List;
@@ -105,9 +107,11 @@ public abstract class MovingBlockFeatureRendererMixin {
     @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/block/ModelBlockRenderer;tesselateBlock(Lnet/minecraft/world/level/BlockAndTintGetter;Ljava/util/List;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;ZI)V"))
     private void snappy_blocks$copy(ModelBlockRenderer renderer, BlockAndTintGetter level, List<BlockModelPart> parts, BlockState state, BlockPos pos, PoseStack ps,
-                                    VertexConsumer out, boolean cull, int overlay, Operation<Void> original) {
+                                    VertexConsumer out, boolean cull, int overlay, Operation<Void> original,
+                                    @Local(argsOnly = true) net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers) {
         ShaderPack.aoCopy = level instanceof PopRenderState && ShaderPack.separateAo();
         try {
+            if (level instanceof PopRenderState copy && ForgeLayers.draw(renderer, copy, state, pos, ps, buffers, cull, overlay)) return;
             original.call(renderer, level, parts, state, pos, ps, level instanceof PopRenderState ? io.github.profetgit.snappyblocks.pop.AoConsumer.wrap(out) : out, cull, overlay);
         } finally {
             ShaderPack.aoCopy = false;

@@ -34,8 +34,13 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.GrowingPlantBlock;
+import net.minecraft.world.level.block.HangingRootsBlock;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -203,6 +208,11 @@ public final class Pops {
      */
     public static void blockChanged(BlockPos pos, BlockState old, BlockState now, boolean predicted) {
         Pop p = POPS.get(pos.asLong());
+        // a plant still popping that something else takes the place of: that placement starts afresh
+        if (p != null && !Probe.empty(now) && replaceablePlant(p.state) && now.getBlock() != p.state.getBlock()) {
+            cancel(p);
+            p = null;
+        }
         if (p != null) {
             if (Probe.empty(now)) {
                 if (Probe.syncing && !p.regrow) {
@@ -218,8 +228,10 @@ public final class Pops {
             }
             return;
         }
-        if (!Config.get().enabled || !popOn() && !Puff.on()) return;
-        if (!(Probe.empty(old) || old.canBeReplaced()) || Probe.empty(now) || now.canBeReplaced()) return;
+        if (!Config.get().enabled || !popOn() && !Puff.on() || Compat.onSubLevel(Minecraft.getInstance().level, pos)) return;
+        if (!(Probe.empty(old) || old.canBeReplaced()) || Probe.empty(now)) return;
+        // of the blocks that can be built over only plants move, and not when one merely changes (leaf litter filling up)
+        if (now.canBeReplaced() && (!replaceablePlant(now) || old.getBlock() == now.getBlock())) return;
         if (predicted) {
             placed(pos.immutable(), now, Clock.now(), null, LOCAL);
             return;
@@ -242,9 +254,13 @@ public final class Pops {
         }
     }
 
+    private static boolean replaceablePlant(BlockState s) {
+        return s.canBeReplaced() && (s.getBlock() instanceof VegetationBlock || s.getBlock() instanceof HangingRootsBlock);
+    }
+
     /** A denied break (PRD §5.3): the block the server kept grows back from where the shrink was. */
     public static void regrow(BlockPos pos, BlockState state, double from) {
-        if (POPS.containsKey(pos.asLong()) || kind(pos, state) == Kind.NONE) return;
+        if (POPS.containsKey(pos.asLong()) || Compat.onSubLevel(Minecraft.getInstance().level, pos) || kind(pos, state) == Kind.NONE) return;
         if (start(pos, state, Clock.now(), null, REGROW)) {
             Pop p = POPS.get(pos.asLong());
             p.from = Math.max(0, Math.min(1, from));
@@ -321,11 +337,22 @@ public final class Pops {
 
     /**
      * Placed without a pop under a shader pack: glowing blocks, whose copy looks different from the chunk mesh, and
-     * walk-through ones (plants), which a pack sways. Glass, leaves and other see-through solids pop.
+     * walk-through ones that are not dry plants. Glass, leaves and other see-through solids pop.
      */
     private static boolean stillInPack(BlockState s) {
         return ShaderPack.active() && (s.getLightEmission() > 0
-            || !s.canOcclude() && s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty());
+            || !s.canOcclude() && s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty() && !dryPlant(s));
+    }
+
+    private static boolean dryPlant(BlockState s) {
+//? if >=1.21.2 && <26.2 {
+        /*// no block id reaches the copies on these versions: a pack would draw a plant dark and still until the hand-off
+        return false;
+*///?} else {
+        Block b = s.getBlock();
+        return s.getFluidState().isEmpty() && (b instanceof VegetationBlock || b instanceof HangingRootsBlock
+            || b instanceof SugarCaneBlock || b instanceof GrowingPlantBlock);
+//?}
     }
 
     private static final int LOCAL = 0, REMOTE = 1, REGROW = 2;
