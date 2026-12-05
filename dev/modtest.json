@@ -283,6 +283,18 @@
             "quilt"
           ],
           "scenes": "smoke"
+        },
+        {
+          "mc": [
+            "26.3",
+            "1.20.1"
+          ],
+          "loader": "fabric",
+          "scenes": "timber_chop",
+          "smoke": "timber_chop",
+          "addons": [
+            "timber"
+          ]
         }
       ]
     },

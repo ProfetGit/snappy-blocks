@@ -646,6 +646,13 @@ final class ScaleScenes {
      */
     private static void timberChop(Script s) {
         boolean timber = SnappyBlocks.platform().isModLoaded("vanilla_timber");
+        if (!timber) {
+            s.check("timber_chop_skipped", mc -> {
+                SnappyBlocks.LOG.info("[selftest] timber_chop skipped: needs Timber (--addon timber)");
+                return null;
+            });
+            return;
+        }
         BlockPos base = new BlockPos(0, Y, 3), stone = new BlockPos(0, Y, 4);
         int[] n = new int[8];
         s.server(srv -> {
