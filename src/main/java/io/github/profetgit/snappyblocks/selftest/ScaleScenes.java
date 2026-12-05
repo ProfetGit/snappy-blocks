@@ -52,6 +52,7 @@ final class ScaleScenes {
             case "dimension" -> dimension(s);
             case "ctm" -> ctm(s);
             case "timber" -> timber(s);
+            case "timber_chop" -> timberChop(s);
             case "blast" -> blast(s);
             case "sweep" -> sweep(s);
             case "aside" -> aside(s);
@@ -62,7 +63,7 @@ final class ScaleScenes {
         }
     }
 
-    static final List<String> NAMES = List.of("actions100", "vein64", "autoplace", "freeze", "dimension", "ctm", "timber", "blast", "sweep", "aside", "replay", "config");
+    static final List<String> NAMES = List.of("actions100", "vein64", "autoplace", "freeze", "dimension", "ctm", "timber", "timber_chop", "blast", "sweep", "aside", "replay", "config");
 
     static void place(Minecraft mc, BlockPos against, Direction face) {
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(against).relative(face, 0.5), face, against, false));
@@ -636,6 +637,81 @@ final class ScaleScenes {
             cmd(srv, "fill -4 " + Y + " -2 4 " + (Y + 8) + " 8 minecraft:air");
             cmd(srv, "setblock 0 " + (Y - 1) + " 3 minecraft:stone");
             cmd(srv, "kill @e[type=!player]");
+        });
+    }
+
+    /**
+     * Timber's chop mode: a chop leaves the log standing, narrowed, so our mining copy (whole log) and break burst would
+     * show it whole. The burst stands aside on a chopped log, the mining copy takes Timber's narrowed shape (26.2+ Fabric, else it stands aside); a stone under the same mode still pulses and bursts (control).
+     */
+    private static void timberChop(Script s) {
+        boolean timber = SnappyBlocks.platform().isModLoaded("vanilla_timber");
+        BlockPos base = new BlockPos(0, Y, 3), stone = new BlockPos(0, Y, 4);
+        int[] n = new int[8];
+        s.server(srv -> {
+            Scenarios.clearArea(srv);
+            cmd(srv, "fill -4 " + Y + " -2 4 " + (Y + 8) + " 8 minecraft:air");
+            cmd(srv, "setblock 0 " + (Y - 1) + " 3 minecraft:grass_block");
+            cmd(srv, "fill -2 " + (Y + 3) + " 1 2 " + (Y + 4) + " 5 minecraft:oak_leaves[persistent=false,distance=1]");
+            cmd(srv, "fill -1 " + (Y + 5) + " 2 1 " + (Y + 5) + " 4 minecraft:oak_leaves[persistent=false,distance=1]");
+            cmd(srv, "fill 0 " + Y + " 3 0 " + (Y + 4) + " 3 minecraft:oak_log");
+            cmd(srv, "tp @p 0.5 " + Y + " 0.5 0 20");
+            cmd(srv, "gamemode survival @p");
+            cmd(srv, "clear @p");
+            cmd(srv, "item replace entity @p hotbar.0 with minecraft:diamond_axe");
+            if (timber) {
+                cmd(srv, "timber config chops 1");
+                cmd(srv, "timber config chop_curve 10");
+            }
+        }).waitTicks(30).run(mc -> {
+            TestCompat.selectSlot(mc.player, 0);
+            n[0] = Pulses.started;
+            n[1] = Pulses.hid;
+            n[2] = Bursts.started;
+            n[3] = Compat.timberSkips;
+            n[7] = Compat.timberThinCopies;
+            SelfTest.startCapture("timber_chop", 240);
+        });
+        s.run(mc -> {
+            Scenarios.aim(mc, base);
+            SelfTest.attack = true;
+        }).until("the chopped tree to fall", 900, mc -> {
+            Scenarios.aim(mc, base);
+            if (Hidden.isEmpty()) n[4] = Math.max(n[4], 0); else n[4]++;
+            for (int y = 0; y <= 4; y++) if (mc.level.getBlockState(base.above(y)).is(Blocks.OAK_LOG)) return false;
+            SelfTest.attack = false;
+            return true;
+        }).waitTicks(60).check("timber_chop_no_copy", mc -> {
+            SelfTest.stopCapture();
+            int pulses = Pulses.started - n[0], hid = Pulses.hid - n[1], bursts = Bursts.started - n[2], skips = Compat.timberSkips - n[3], thin = Compat.timberThinCopies - n[7];
+            SnappyBlocks.LOG.info("[selftest] timber_chop (Timber {}): {} pulse copies, {} hidden, {} thinned copies drawn, {} bursts, {} chop checks answered yes, {} ticks something hidden",
+                timber ? "installed" : "absent", pulses, hid, thin, bursts, skips, n[4]);
+            if (!timber) return null;
+            if (skips < 3) return "Timber never chopped (" + skips + " chop checks): chop mode did not run";
+            if (Compat.THIN && (pulses == 0 || thin == 0)) return pulses + " mining copies, " + thin + " drawn with Timber's narrowed shape on a chopped log";
+            if (!Compat.THIN && (pulses != 0 || hid != 0)) return pulses + " mining copies, " + hid + " hides on a chopped log";
+            if (bursts != 0) return bursts + " break bursts on a chopped log";
+            return n[4] > 0 ? "a log stayed hidden for " + n[4] + " ticks" : null;
+        }).server(srv -> {
+            cmd(srv, "fill -4 " + Y + " -2 4 " + (Y + 8) + " 8 minecraft:air");
+            cmd(srv, "kill @e[type=!player]");
+            cmd(srv, "setblock 0 " + Y + " 4 minecraft:stone");
+        }).waitTicks(10).run(mc -> {
+            n[5] = Pulses.started;
+            n[6] = Bursts.started;
+            SelfTest.startCapture("timber_chop_control", 60);
+        });
+        Scenarios.mine(s, stone, 300);
+        s.waitTicks(20).check("timber_chop_control", mc -> {
+            SelfTest.stopCapture();
+            int pulses = Pulses.started - n[5], bursts = Bursts.started - n[6];
+            SnappyBlocks.LOG.info("[selftest] timber_chop control (stone, chop mode on): {} pulse copies, {} bursts", pulses, bursts);
+            if (pulses < 1) return "control: no pulse on stone";
+            return bursts != 1 ? "control: " + bursts + " bursts on stone" : null;
+        }).server(srv -> {
+            if (timber) cmd(srv, "timber config chops 0");
+            cmd(srv, "setblock 0 " + Y + " 3 minecraft:air");
+            cmd(srv, "setblock 0 " + (Y - 1) + " 3 minecraft:stone");
         });
     }
 

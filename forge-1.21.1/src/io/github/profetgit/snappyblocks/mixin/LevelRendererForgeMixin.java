@@ -26,6 +26,7 @@ public abstract class LevelRendererForgeMixin {
         Probe.cracks++;
         Pops.transform(ps, pos);
         Pulses.transformCrack(ps, pos);
+        io.github.profetgit.snappyblocks.pop.CrackDecal.follow(consumer, ps);
         original.call(dispatcher, state, pos, level, ps, consumer, modelData);
     }
 }

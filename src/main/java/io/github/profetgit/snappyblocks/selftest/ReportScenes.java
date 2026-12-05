@@ -7,6 +7,10 @@ import io.github.profetgit.profetsettings.ProfetSettings;
 import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.SnappyBlocks;
 import io.github.profetgit.snappyblocks.burst.Bursts;
+import io.github.profetgit.snappyblocks.burst.Dust;
+import io.github.profetgit.snappyblocks.burst.Puff;
+import io.github.profetgit.snappyblocks.item.Ghosts;
+import io.github.profetgit.snappyblocks.item.ItemFx;
 import io.github.profetgit.snappyblocks.pop.Hidden;
 import io.github.profetgit.snappyblocks.pop.Pops;
 import io.github.profetgit.snappyblocks.pop.ShaderPack;
@@ -22,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 // Scenes for player reports that need another mod or screen; only when named.
 final class ReportScenes {
-    static final List<String> NAMES = List.of("pausemenu", "sable", "othermod", "blinkitems", "cutout", "plantplace", "plantsway");
+    static final List<String> NAMES = List.of("pausemenu", "sable", "sable_settings", "othermod", "blinkitems", "cutout", "plantplace", "plantsway");
 
     private ReportScenes() {}
 
@@ -30,6 +34,7 @@ final class ReportScenes {
         switch (name) {
             case "pausemenu" -> pauseMenu(s);
             case "sable" -> sable(s);
+            case "sable_settings" -> sableSettings(s);
             case "othermod" -> otherMod(s);
             case "cutout" -> cutout(s);
             case "plantplace" -> plantPlace(s);
@@ -101,6 +106,101 @@ final class ReportScenes {
             BlockPos floor = new BlockPos(8, Y - 1, 0);
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false));
         }).waitTicks(2).check("sable_world_still_pops", mc -> Pops.started > base[0] ? null : "no pop in the ordinary world").waitTicks(30);
+    }
+
+    // Sable with the settings of report #57: pop off, mining off, twirl, shockwave, cubes. Nothing of ours may run on the sub-level; the ordinary world does
+    private static void sableSettings(Script s) {
+        BlockPos[] at = new BlockPos[1];
+        int[] n = new int[8];
+        Object[] saved = new Object[1];
+        s.run(mc -> {
+            Config c = Config.get();
+            saved[0] = new Object[] {c.pop, c.pulse, c.breakStyle, c.placeEffect, c.cubes};
+            c.pop = false;
+            c.pulse = false;
+            c.breakStyle = "twirl";
+            c.placeEffect = "shockwave";
+            c.cubes = true;
+        }).server(srv -> {
+            Scenarios.clearArea(srv);
+            cmd(srv, "gamemode creative @p");
+            cmd(srv, "tp @p 0.5 " + Y + " -2.0 0 22");
+            cmd(srv, "fill -1 " + Y + " 0 1 " + Y + " 2 minecraft:cobblestone");
+        }).waitTicks(20).server(srv -> cmd(srv, "sable assemble area -1 " + Y + " 0 1 " + Y + " 2"))
+            .server(srv -> cmd(srv, "item replace entity @p weapon.mainhand with minecraft:gold_block 8")).waitTicks(80)
+            .check("sable2_aim", mc -> {
+                if (!(mc.hitResult instanceof BlockHitResult h) || mc.level.getBlockState(h.getBlockPos()).isAir()) return "no block under the crosshair: " + mc.hitResult;
+                BlockPos p = h.getBlockPos();
+                return Math.abs(p.getX()) + Math.abs(p.getZ()) > 10000 ? null : "not a sub-level block: " + p;
+            }).run(mc -> {
+                BlockHitResult h = (BlockHitResult) mc.hitResult;
+                at[0] = h.getBlockPos().relative(h.getDirection());
+                n[0] = Pops.started;
+                n[1] = Bursts.started;
+                n[2] = Pulses.started;
+                n[3] = Puff.puffs;
+                n[4] = Puff.chipsMade + Dust.made + Dust.rings;
+                SelfTest.startCapture("sable2-place", 30);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, h);
+            }).waitTicks(3).check("sable2_place_visible", mc -> {
+                if (mc.level.getBlockState(at[0]).isAir()) return "nothing was placed at " + at[0];
+                return Hidden.isEmpty() ? null : "a block is hidden after the place";
+            }).waitTicks(40).check("sable2_place_nothing", mc -> {
+                int pops = Pops.started - n[0], puffs = Puff.puffs - n[3], chips = Puff.chipsMade + Dust.made + Dust.rings - n[4];
+                SnappyBlocks.LOG.info("[selftest] sable2 place: pops {} puffs {} chips {} hidden empty {}", pops, puffs, chips, Hidden.isEmpty());
+                return pops == 0 && puffs == 0 && chips == 0 && Hidden.isEmpty() ? null : pops + " pops, " + puffs + " puffs, " + chips + " chips/dust, hidden empty " + Hidden.isEmpty();
+            }).run(mc -> {
+                SelfTest.stopCapture();
+                Pulses.hit(at[0], Direction.NORTH);
+                SelfTest.startCapture("sable2-break", 30);
+                mc.gameMode.startDestroyBlock(at[0], Direction.UP);
+            }).waitTicks(2).check("sable2_break_visible_or_gone", mc -> Hidden.isEmpty() ? null : "a block is hidden during the break")
+            .waitTicks(30).check("sable2_break_nothing", mc -> {
+                int bursts = Bursts.started - n[1], pulses = Pulses.started - n[2];
+                SnappyBlocks.LOG.info("[selftest] sable2 break: bursts {} pulses {} hidden empty {}", bursts, pulses, Hidden.isEmpty());
+                if (!mc.level.getBlockState(at[0]).isAir()) return "the block did not break";
+                return bursts == 0 && pulses == 0 && Hidden.isEmpty() ? null : bursts + " bursts, " + pulses + " pulses, hidden empty " + Hidden.isEmpty();
+            }).run(mc -> {
+                SelfTest.stopCapture();
+                n[5] = ItemFx.tracked;
+                n[6] = Ghosts.dropped;
+            }).server(srv -> cmd(srv, "setblock " + at[0].getX() + " " + at[0].getY() + " " + at[0].getZ() + " minecraft:dirt"))
+            .waitTicks(10).run(mc -> SelfTest.startCapture("sable2-drop", 40))
+            .server(srv -> cmd(srv, "setblock " + at[0].getX() + " " + at[0].getY() + " " + at[0].getZ() + " minecraft:air destroy"))
+            .waitTicks(5).run(mc -> {
+                int items = 0;
+                for (var e : mc.level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.item.ItemEntity ie) {
+                        items++;
+                        SnappyBlocks.LOG.info("[selftest] sable2 drop: item at {} {} {}", ie.getX(), ie.getY(), ie.getZ());
+                    }
+                }
+                SnappyBlocks.LOG.info("[selftest] sable2 drop: items {} tracked {} (+{}) ghosts {} hiddenNow {} bursts {}", items, ItemFx.tracked, ItemFx.tracked - n[5], Ghosts.active(), Ghosts.hiddenNow(), Bursts.started - n[1]);
+            }).waitTicks(60).run(mc -> {
+                SelfTest.stopCapture();
+                SnappyBlocks.LOG.info("[selftest] sable2 drop end: landings {} ghosts {} hiddenNow {} hidden empty {}", ItemFx.landings, Ghosts.active(), Ghosts.hiddenNow(), Hidden.isEmpty());
+            }).check("sable2_drop_nothing_hidden", mc -> Ghosts.hiddenNow() == 0 && Hidden.isEmpty() ? null : "hidden items " + Ghosts.hiddenNow() + ", hidden empty " + Hidden.isEmpty());
+        // control: the ordinary world with the same settings
+        s.server(srv -> cmd(srv, "tp @p 12.5 " + Y + " -2.0 0 35")).waitTicks(20).run(mc -> {
+            n[0] = Pops.started;
+            n[1] = Bursts.started;
+            n[3] = Dust.rings;
+            n[6] = Puff.puffs;
+            n[7] = Dust.made;
+            BlockPos floor = new BlockPos(12, Y - 1, 0);
+            at[0] = floor.above();
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false));
+        }).waitTicks(40).check("sable2_world_shockwave", mc -> Dust.rings > n[3] ? null : "state " + mc.level.getBlockState(at[0]) + " at " + at[0] + " clouds " + (Dust.made - n[7]) + " puffs " + (Puff.puffs - n[6]) + " pops " + (Pops.started - n[0]) + ": no shockwave ring in the ordinary world")
+            .run(mc -> mc.gameMode.startDestroyBlock(at[0], Direction.UP)).waitTicks(10)
+            .check("sable2_world_twirl", mc -> Bursts.started > n[1] ? null : "no twirl in the ordinary world").waitTicks(30).run(mc -> {
+                Config c = Config.get();
+                Object[] o = (Object[]) saved[0];
+                c.pop = (Boolean) o[0];
+                c.pulse = (Boolean) o[1];
+                c.breakStyle = (String) o[2];
+                c.placeEffect = (String) o[3];
+                c.cubes = (Boolean) o[4];
+            });
     }
 
     // blocks of another mod (var items: full ids joined by +): placed by hand and broken; a frame early in the pop and one after

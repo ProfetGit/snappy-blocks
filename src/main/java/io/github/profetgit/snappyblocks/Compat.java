@@ -4,11 +4,14 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import io.github.profetgit.snappyblocks.platform.Platform.ModInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -40,9 +43,22 @@ public final class Compat {
     private static MethodHandle blastHidden;
     /** Sable's "which moving structure holds this position": its blocks live far from where they are drawn. */
     private static MethodHandle subLevelAt;
+    /** Timber's chop mode: which cells it has narrowed (ChoppedCells.box) and whether a break would be a chop (ChopClient.keeps). */
+    private static MethodHandle timberBox, timberKeeps;
+    private static int timberWhole;
+    /** Cells seen chopped, with the tick they last were: the final chop's block is air before Timber clears its record. */
+    private static final Map<Long, Long> CHOPPED = new HashMap<>();
+    private static final long CHOPPED_TICKS = 100;
     /** Ids of the mods found (test hook), and how often a drop Having a Blast hides was left alone. */
     public static final List<String> found = new ArrayList<>();
-    public static int blastSkips;
+    public static int blastSkips, timberSkips, timberThinCopies;
+    private static MethodHandle timberCore;
+    /** Whether a block copy of a chopped log can be swapped for Timber's narrowed shape (the 26.2+ copy mixin does it; NeoForge 26.3 draws copies through its own path). */
+//? if >=26.2 && (!neoforge || <26.3) {
+    public static final boolean THIN = true;
+//?} else {
+    /*public static final boolean THIN = false;
+*///?}
 
     private Compat() {}
 
@@ -81,6 +97,29 @@ public final class Compat {
                     found(mod, "blocks on its sub-levels are left still");
                 } catch (ReflectiveOperationException | LinkageError e) {
                     SnappyBlocks.LOG.warn("Snappy Blocks: Sable found, but not its sub-level lookup ({})", e.toString());
+                }
+            }
+            if (id.equals("vanilla_timber")) {
+                try {
+                    Class<?> cells = Class.forName("io.github.profetgit.vanillatimber.client.ChoppedCells");
+                    Class<?> cut = Class.forName("io.github.profetgit.vanillatimber.core.Cut");
+                    timberWhole = cut.getField("WHOLE").getInt(null);
+                    timberBox = MethodHandles.publicLookup().findStatic(cells, "box", MethodType.methodType(int.class, BlockPos.class));
+                    try {
+                        Class<?> models = Class.forName("io.github.profetgit.vanillatimber.client.ChopModels");
+                        timberCore = MethodHandles.publicLookup().unreflect(models.getMethod("crackPart", BlockState.class, BlockPos.class));
+                    } catch (Throwable e) {
+                        timberCore = null;
+                    }
+                    try {
+                        Class<?> chop = Class.forName("io.github.profetgit.vanillatimber.client.ChopClient");
+                        timberKeeps = MethodHandles.publicLookup().findStatic(chop, "keeps", MethodType.methodType(boolean.class, BlockPos.class));
+                    } catch (ReflectiveOperationException | LinkageError e) {
+                        timberKeeps = null;
+                    }
+                    found(mod, "logs it chops are left to vanilla's mining and breaking look");
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    SnappyBlocks.LOG.warn("Snappy Blocks: Timber found, but not its chop mode ({})", e.toString());
                 }
             }
             if (id.equals("havingablast")) {
@@ -146,6 +185,53 @@ public final class Compat {
             blastHidden = null;
             SnappyBlocks.LOG.warn("Snappy Blocks: Having a Blast's Drops.hidden failed, no longer asked ({})", t.toString());
             return false;
+        }
+    }
+
+    /**
+     * True for a log Timber's chop mode is cutting: a break of it is a chop (the log stays, narrowed) or the last chop,
+     * so a full-width copy of it would show the whole log. Remembered for a while: on the last chop the block is air
+     * before Timber clears its record.
+     */
+    public static boolean timberChop(BlockPos pos) {
+        if (timberBox == null) return false;
+        long key = pos.asLong();
+        long now = Clock.ticks();
+        try {
+            if ((int) timberBox.invokeExact(pos) != timberWhole || timberKeeps != null && (boolean) timberKeeps.invokeExact(pos)) {
+                if (CHOPPED.size() > 256) CHOPPED.values().removeIf(t -> now - t > CHOPPED_TICKS);
+                CHOPPED.put(key, now);
+                timberSkips++;
+                return true;
+            }
+        } catch (Throwable t) {
+            timberBox = null;
+            SnappyBlocks.LOG.warn("Snappy Blocks: Timber's chop lookup failed, no longer asked ({})", t.toString());
+            return false;
+        }
+        Long seen = CHOPPED.get(key);
+        if (seen == null || now - seen > CHOPPED_TICKS) return false;
+        net.minecraft.client.multiplayer.ClientLevel lv = net.minecraft.client.Minecraft.getInstance().level;
+        if (lv != null) {
+            BlockState now0 = lv.getBlockState(pos);
+            if (!now0.isAir() && !now0.is(net.minecraft.tags.BlockTags.LOGS)) {
+                CHOPPED.remove(key);
+                return false;
+            }
+        }
+        timberSkips++;
+        return true;
+    }
+
+    /** Timber's narrowed shape of the chopped log at {@code pos} (a BlockStateModelPart), or null: whole, or no such API. */
+    public static Object timberCore(BlockState state, BlockPos pos) {
+        if (timberCore == null) return null;
+        try {
+            return timberCore.invoke(state, pos);
+        } catch (Throwable t) {
+            timberCore = null;
+            SnappyBlocks.LOG.warn("Snappy Blocks: Timber's narrowed shape lookup failed, no longer asked ({})", t.toString());
+            return null;
         }
     }
 }

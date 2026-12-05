@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.88 — 2026-12-05
+
+- With Timber's chop mode, a log you are chopping no longer flashes back to full width while you hit it. On Minecraft 26.2, and on 26.3 Fabric, Quilt and Forge, the mining animation now moves the narrowed log itself. On other versions (and 26.3 NeoForge) chopped logs keep the normal mining look. Chopped logs also no longer get the break-apart burst.
+- Fixed on Minecraft 1.20.1 to 1.21.11: the cracks on a block being mined stayed behind while the block shook or bulged. They now move with it.
+- Fixed block crumbs that end up inside a block turning black in places lit by a light another mod adds, such as a lantern carried on the belt.
+
 ## 0.0.82 — 2026-12-03
 
 - Flowers, grass and other plants now play the placing animation with a shader pack on too (not yet on Minecraft 1.21.11 and 26.1.2, where they still just appear).

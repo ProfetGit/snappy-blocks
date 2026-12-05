@@ -5,19 +5,13 @@ import io.github.profetgit.snappyblocks.Config;
 import io.github.profetgit.snappyblocks.Probe;
 import io.github.profetgit.snappyblocks.burst.Chip;
 import io.github.profetgit.snappyblocks.burst.Cubes;
-import io.github.profetgit.snappyblocks.pop.Hidden;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-//? if >=26.1 {
-import net.minecraft.util.LightCoordsUtil;
-//?} else {
-/*import net.minecraft.client.renderer.LightTexture;
-*///?}
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.LightLayer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -55,13 +49,33 @@ public abstract class ParticleMixin {
         if (light != 0 || !Config.get().enabled) return light;
         BlockPos pos = BlockPos.containing(x, y, z);
         if (!level.getBlockState(pos).canOcclude()) return light;
-        int block = Hidden.openLight(at -> level.getBrightness(LightLayer.BLOCK, at), false, pos, 0);
-        int sky = Hidden.openLight(at -> level.getBrightness(LightLayer.SKY, at), true, pos, 0);
         Probe.relit++;
-//? if >=26.1 {
-        return LightCoordsUtil.pack(block, sky);
-//?} else {
-        /*return LightTexture.pack(block, sky);
+        return snappy_blocks$airRound(pos);
+    }
+
+    // The game's own lookup, so lights other mods add (a belt lantern) count. Corners too: a cell where a wall meets a
+    // ceiling touches open air only diagonally. Block light sits in the low half of the packed value, sky in the high.
+    @Unique
+    private int snappy_blocks$airRound(BlockPos pos) {
+        int block = 0, sky = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    at.setWithOffset(pos, dx, dy, dz);
+                    if (level.getBlockState(at).canOcclude()) continue;
+//? if >=26.2 {
+                    int near = net.minecraft.util.LightCoordsUtil.getLightCoords(level, at);
+//?} else if >=26.1 {
+                    /*int near = net.minecraft.client.renderer.LevelRenderer.getLightCoords(level, at);
+*///?} else {
+                    /*int near = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at);
 *///?}
+                    block = Math.max(block, near & 0xFFFF);
+                    sky = Math.max(sky, near & 0xFFFF0000);
+                }
+            }
+        }
+        return sky | block;
     }
 }

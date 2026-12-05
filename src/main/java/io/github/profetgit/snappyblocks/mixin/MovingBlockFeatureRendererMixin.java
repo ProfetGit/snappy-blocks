@@ -3,12 +3,15 @@ package io.github.profetgit.snappyblocks.mixin;
 //? if >=26.2 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.github.profetgit.snappyblocks.Compat;
 import io.github.profetgit.snappyblocks.pop.PopRenderState;
 import io.github.profetgit.snappyblocks.pop.ShaderPack;
+import io.github.profetgit.snappyblocks.pop.ThinModel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.feature.MovingBlockFeatureRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,6 +29,10 @@ public abstract class MovingBlockFeatureRendererMixin {
         ShaderPack.aoCopy = copy && ShaderPack.separateAo();
         if (copy) ShaderPack.tagging(state, pos);
         try {
+            if (copy && Compat.THIN && Compat.timberCore(state, pos) instanceof BlockStateModelPart core) {
+                model = new ThinModel(core, model);
+                Compat.timberThinCopies++;
+            }
             original.call(renderer, output, x, y, z, level, pos, state, model, seed);
         } finally {
             ShaderPack.aoCopy = false;
