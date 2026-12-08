@@ -6,7 +6,11 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.TerrainParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+//? if <26.4 {
 import net.minecraft.world.level.block.SoundType;
+//?} else {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSets;
+*///?}
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -59,10 +63,17 @@ public final class Chip extends TerrainParticle {
 
         public static Material of(BlockState s) {
             if (s.is(BlockTags.LEAVES)) return LEAVES;
+            //? if >=26.4 {
+            /*var t = s.getSounds().orElse(null);
+            if (t == BlockSoundSets.GLASS) return GLASS;
+            if (t == BlockSoundSets.SAND || t == BlockSoundSets.GRAVEL || t == BlockSoundSets.SUSPICIOUS_SAND || t == BlockSoundSets.SUSPICIOUS_GRAVEL) return GRANULAR;
+            if (t == BlockSoundSets.WOOL) return WOOL;
+            *///?} else {
             SoundType t = s.getSoundType();
             if (t == SoundType.GLASS) return GLASS;
             if (t == SoundType.SAND || t == SoundType.GRAVEL || t == SoundType.SUSPICIOUS_SAND || t == SoundType.SUSPICIOUS_GRAVEL) return GRANULAR;
             if (t == SoundType.WOOL) return WOOL;
+            //?}
             return PLAIN;
         }
     }

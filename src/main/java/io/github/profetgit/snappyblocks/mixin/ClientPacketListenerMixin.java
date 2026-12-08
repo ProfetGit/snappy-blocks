@@ -44,9 +44,21 @@ public abstract class ClientPacketListenerMixin {
     /** Our pickup arc replaces vanilla's straight 3-tick particle (PRD §5.5). */
     @WrapOperation(method = "handleTakeItemEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;add(Lnet/minecraft/client/particle/Particle;)V"))
     private void snappy_blocks$take(ParticleEngine engine, Particle particle, Operation<Void> original, @Local(argsOnly = true) ClientboundTakeItemEntityPacket packet) {
+        //? if <26.4 {
         Entity from = level.getEntity(packet.getItemId());
+        //?} else {
+        /*Entity from = level.getEntity(packet.itemId());
+        *///?}
+        //? if <26.4 {
         Entity to = level.getEntity(packet.getPlayerId());
+        //?} else {
+        /*Entity to = level.getEntity(packet.playerId());
+        *///?}
+        //? if <26.4 {
         if (!(to instanceof LivingEntity picker) || !Ghosts.take(from, picker, packet.getAmount())) original.call(engine, particle);
+        //?} else {
+        /*if (!(to instanceof LivingEntity picker) || !Ghosts.take(from, picker, packet.amount())) original.call(engine, particle);
+        *///?}
     }
 
     /** Items removed without a take packet: drawn on until we know whether they merged or despawned. */

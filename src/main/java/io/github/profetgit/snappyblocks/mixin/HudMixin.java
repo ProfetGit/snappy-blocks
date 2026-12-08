@@ -15,7 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 public abstract class HudMixin {
     @Inject(method = "extractSlot", at = @At("HEAD"), cancellable = true)
+    //? if <26.4 {
     private void snappy_blocks$hideSlot(GuiGraphicsExtractor graphics, int x, int y, DeltaTracker delta, Player player, ItemStack stack, int seed, CallbackInfo ci) {
+    //?} else {
+    /*private void snappy_blocks$hideSlot(GuiGraphicsExtractor graphics, int x, int y, Player player, ItemStack stack, int seed, CallbackInfo ci) {
+    *///?}
         if (Ghosts.hiddenSlot(stack)) ci.cancel();
     }
 }

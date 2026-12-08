@@ -197,7 +197,11 @@ public final class ItemFx {
         if (below.isAir()) return false;
         float volume = (float) (Tune.get(LAND_VOLUME) * Math.min(1, Config.get().amplitude()));
         if (volume <= 0) return false;
+        //? if <26.4 {
         level.playLocalSound(e.getX(), e.getY(), e.getZ(), below.getSoundType().getStepSound(), SoundSource.NEUTRAL, volume, 1.6f, false);
+        //?} else {
+        /*below.getSounds(level).stepSound().ifPresent(step -> level.playLocalSound(e.getX(), e.getY(), e.getZ(), step.value(), SoundSource.NEUTRAL, volume, 1.6f, false));
+        *///?}
         sounds++;
         return true;
     }

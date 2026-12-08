@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+//? if <26.4
 import net.minecraft.client.renderer.texture.DynamicTexture;
 //? if >=1.21.2 {
 import net.minecraft.resources.Identifier;
@@ -58,7 +59,12 @@ public final class DustArt {
         try (InputStream in = DustArt.class.getResourceAsStream("/assets/" + SnappyBlocks.ID + "/" + s.file)) {
             if (in == null) throw new IOException("not in the jar");
             NativeImage image = NativeImage.read(in);
-//? if >=1.21.5 {
+//? if >=26.4 {
+            /*try (image) {
+                Minecraft.getInstance().getTextureManager().registerProvider(id(s), new net.minecraft.client.renderer.texture.ExternalTextureProvider(
+                    net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> "Snappy Blocks " + s.file, image)));
+            }
+*///?} else if >=1.21.5 {
             Minecraft.getInstance().getTextureManager().register(id(s), new DynamicTexture(() -> "Snappy Blocks " + s.file, image));
 //?} else {
             /*Minecraft.getInstance().getTextureManager().register(id(s), new DynamicTexture(image));
