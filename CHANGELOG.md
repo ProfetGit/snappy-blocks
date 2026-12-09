@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.89 — 2026-12-09
+
+- Snappy Blocks now runs on Minecraft 26.4 (Fabric, Quilt and NeoForge). Forge for 26.4 follows when the loader is out.
+- Nothing changes for Minecraft 1.21.1 and 1.20.1 in this version.
+
 ## 0.0.88 — 2026-12-05
 
 - With Timber's chop mode, a log you are chopping no longer flashes back to full width while you hit it. On Minecraft 26.2, and on 26.3 Fabric, Quilt and Forge, the mining animation now moves the narrowed log itself. On other versions (and 26.3 NeoForge) chopped logs keep the normal mining look. Chopped logs also no longer get the break-apart burst.

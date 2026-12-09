@@ -198,104 +198,16 @@
     },
     "release": {
       "unit": [
-        ":26.3-fabric:test"
+        ":26.4-fabric:test"
       ],
       "jobs": [
-        {
-          "mc": "26.3",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "26.3",
-          "loader": [
-            "neoforge",
-            "forge"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": "26.1.2",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "26.1.2",
-          "loader": [
-            "neoforge",
-            "forge",
-            "quilt"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": "26.2",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "26.2",
-          "loader": [
-            "neoforge",
-            "forge",
-            "quilt"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": "1.21.11",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "1.21.11",
-          "loader": [
-            "neoforge",
-            "forge",
-            "quilt"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": "1.21.1",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "1.21.1",
-          "loader": [
-            "neoforge",
-            "forge",
-            "quilt"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": "1.20.1",
-          "loader": "fabric",
-          "scenes": "all"
-        },
-        {
-          "mc": "1.20.1",
-          "loader": [
-            "forge",
-            "neoforge",
-            "quilt"
-          ],
-          "scenes": "smoke"
-        },
-        {
-          "mc": [
-            "26.3",
-            "1.20.1"
-          ],
-          "loader": "fabric",
-          "scenes": "timber_chop",
-          "smoke": "timber_chop",
-          "addons": [
-            "timber"
-          ]
-        }
+        {"mc": "26.4", "loader": "fabric", "scenes": "all"},
+        {"mc": "26.4", "loader": "neoforge", "scenes": "smoke"},
+        {"mc": "1.21.1", "loader": "fabric", "scenes": "all"},
+        {"mc": "1.21.1", "loader": ["neoforge", "forge", "quilt"], "scenes": "smoke"},
+        {"mc": "1.20.1", "loader": "fabric", "scenes": "all"},
+        {"mc": "1.20.1", "loader": ["forge", "neoforge", "quilt"], "scenes": "smoke"},
+        {"mc": "1.20.1", "loader": "fabric", "scenes": "timber_chop", "smoke": "timber_chop", "addons": ["timber"]}
       ]
     },
     "forge-smoke": {"unit": [], "jobs": [{"mc": "26.3", "loader": "forge", "scenes": "smoke"}, {"mc": "26.2", "loader": "forge", "scenes": "smoke"}, {"mc": "26.1.2", "loader": "forge", "scenes": "smoke"}, {"mc": "1.21.11", "loader": "forge", "scenes": "smoke"}, {"mc": "1.21.1", "loader": "forge", "scenes": "smoke"}, {"mc": "1.20.1", "loader": "forge", "scenes": "smoke"}, {"mc": "1.20.1", "loader": "neoforge", "scenes": "smoke"}]},
