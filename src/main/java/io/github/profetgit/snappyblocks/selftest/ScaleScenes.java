@@ -533,7 +533,11 @@ final class ScaleScenes {
     }
 
     private static void placeSound(Minecraft mc, BlockPos pos, BlockState state) {
+        //? if <26.4 {
         mc.level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, net.minecraft.core.Holder.direct(state.getSoundType().getPlaceSound()),
+        //?} else {
+        /*mc.level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, state.getSounds(mc.level).placeSound().orElseThrow(),
+        *///?}
             net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.8f, 0L);
     }
 

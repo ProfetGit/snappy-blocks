@@ -191,7 +191,11 @@ public final class Pops {
     }
 
     private static boolean placeSound(BlockPos pos, BlockState state) {
+        //? if <26.4 {
         SoundEvent want = state.getSoundType().getPlaceSound();
+        //?} else {
+        /*SoundEvent want = state.getSounds(Minecraft.getInstance().level).placeSound().map(net.minecraft.core.Holder::value).orElse(null);
+        *///?}
         for (Object[] e : SOUNDS) {
             if (e[4] != want || Clock.ticks() - (long) e[3] > 2) continue;
             double dx = (double) e[0] - pos.getX() - 0.5, dy = (double) e[1] - pos.getY() - 0.5, dz = (double) e[2] - pos.getZ() - 0.5;
