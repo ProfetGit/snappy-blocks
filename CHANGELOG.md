@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.90 — 2026-12-10
+
+- Fixed on Minecraft 1.20.1: with Sodium Dynamic Lights, Indium and Continuity (connected textures) installed together, blocks being placed or mined could turn dark by the light of a torch in your hand.
+
 ## 0.0.89 — 2026-12-09
 
 - Snappy Blocks now runs on Minecraft 26.4 (Fabric, Quilt and NeoForge). Forge for 26.4 follows when the loader is out.

@@ -71,6 +71,7 @@ public final class MixinPlugin implements IMixinConfigPlugin {
             + "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/tasks/ChunkBuilderMeshingTask;"
             + "|processChunkBuildResults(Ljava/util/ArrayList;Lnet/caffeinemc/mods/sodium/client/render/viewport/Viewport;"
             + "Lnet/caffeinemc/mods/sodium/client/render/chunk/UniformBufferManager;)I",
+        "SingleBlockLightMixin", "get(III)I",
         "SodiumLightMixin", "compute(III)I",
         "SodiumOldLightMixin", "compute(III)I",
         "SodiumMeshLiveMixin", "createRebuildTask(Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;I)"

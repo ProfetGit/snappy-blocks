@@ -32,6 +32,7 @@
     "SectionMeshLiveMixin",
     "SingleQuadParticleMixin",
     "compat.IrisShadowMixin",
+    "compat.SingleBlockLightMixin",
     "compat.MoreCullingMixin",
     "compat.FleroviumCrackMixin",
     "compat.EmbeddiumMeshLiveMixin",

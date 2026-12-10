@@ -86,6 +86,8 @@ final class Scenarios {
         for (String r : ReportScenes.NAMES) if (Arrays.asList(only.split(",")).contains(r)) names.add(r);
         // a shaking block on a chunk-section edge, seen from the side: only when named (look at the frames)
         if (Arrays.asList(only.split(",")).contains("shakeedge")) names.add("shakeedge");
+        // a held torch in a dark room (addon sdl, GitHub issue 66): only when named
+        if (Arrays.asList(only.split(",")).contains("dynlight")) names.add("dynlight");
         for (String name : names) {
             if (!only.equals("all") && !Arrays.asList(only.split(",")).contains(name)) continue;
             switch (name) {
@@ -115,6 +117,7 @@ final class Scenarios {
                 case "placelight" -> placeLight(s);
                 case "chiplight" -> chipLight(s);
                 case "shakeedge" -> shakeEdge(s);
+                case "dynlight" -> dynLight(s);
                 default -> {
                     if (ReportScenes.NAMES.contains(name)) ReportScenes.add(s, name);
                     else ScaleScenes.add(s, name);
@@ -383,6 +386,61 @@ final class Scenarios {
             Config.get().chips = true;
             return Pulses.hid > base[0] && io.github.profetgit.snappyblocks.pop.Hidden.isEmpty() ? null : "the block was not hidden and put back";
         }).server(srv -> platform(srv));
+    }
+
+    // GitHub issue 66: a torch in the off hand, a block mined with the bare hand in a sealed dark room, lit by a
+    // dynamic-lights mod (addon sdl). Three spots: on the floor, flush in a wall, in the floor. Var notorch=true is the
+    // control. Frames in out/frames/dynlight-*.
+    private static void dynLight(Script s) {
+        String block = System.getProperty("snappy_blocks.selftest.block", "minecraft:stone");
+        BlockPos[] spots = {new BlockPos(0, Y, 0), new BlockPos(0, Y + 1, 0), new BlockPos(0, Y - 1, 0)};
+        String[] names = {"free", "wall", "ground"};
+        for (int i = 0; i < spots.length; i++) {
+            BlockPos at = spots[i];
+            String name = "dynlight-" + names[i];
+            int spot = i;
+            s.server(srv -> {
+                clearArea(srv);
+                cmd(srv, "time set 18000");
+                cmd(srv, "gamerule send_command_feedback false");
+                cmd(srv, "fill -6 " + (Y - 1) + " -6 6 " + (Y - 1) + " 4 minecraft:stone");
+                cmd(srv, "fill -6 " + (Y + 3) + " -6 6 " + (Y + 3) + " 4 minecraft:stone");
+                cmd(srv, "fill -6 " + Y + " -6 -6 " + (Y + 2) + " 4 minecraft:stone");
+                cmd(srv, "fill 6 " + Y + " -6 6 " + (Y + 2) + " 4 minecraft:stone");
+                cmd(srv, "fill -6 " + Y + " -6 6 " + (Y + 2) + " -6 minecraft:stone");
+                cmd(srv, "fill -6 " + Y + " 4 6 " + (Y + 2) + " 4 minecraft:stone");
+                if (spot == 1) cmd(srv, "fill -5 " + Y + " 0 5 " + (Y + 2) + " 0 minecraft:stone");
+                cmd(srv, "setblock " + at.getX() + " " + at.getY() + " " + at.getZ() + " " + block);
+                cmd(srv, "gamemode survival @p");
+                cmd(srv, "clear @p");
+                if (!Boolean.getBoolean("snappy_blocks.selftest.notorch")) cmd(srv, "item replace entity @p weapon.offhand with minecraft:torch");
+                cmd(srv, "tp @p 0.5 " + Y + " " + (spot == 2 ? "-0.6" : "-1.4") + " 0 30");
+            }).waitTicks(100).run(mc -> {
+                TestCompat.selectSlot(mc.player, 0);
+                Config.get().pulseStyle = System.getProperty("snappy_blocks.selftest.style", "pulse");
+                SnappyBlocks.LOG.info("[selftest] dynlight styles: pulse {} break {}", Config.get().pulseStyle, Config.get().breakStyle);
+                mc.gui.hud.getChat().clearMessages(false);
+                aim(mc, at);
+            }).waitTicks(20).run(mc -> SelfTest.startCapture(name, 900)).waitTicks(6);
+            mine(s, at, 300);
+            s.waitTicks(20).check(name, mc -> {
+                SelfTest.stopCapture();
+                Config.get().pulseStyle = "pulse";
+                return mc.level.getBlockState(at).isAir() ? null : "not mined";
+            });
+            if (spot == 0) {
+                // the place pop: the block goes back where it was, the torch still in the off hand
+                s.server(srv -> cmd(srv, "item replace entity @p weapon.mainhand with " + block + " 8")).waitTicks(40)
+                    .run(mc -> SelfTest.startCapture("dynlight-pop", 90)).waitTicks(6)
+                    .run(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(at.below()).add(0, 0.5, 0), Direction.UP, at.below(), false)))
+                    .waitTicks(40).check("dynlight-pop", mc -> {
+                        SelfTest.stopCapture();
+                        return mc.level.getBlockState(at).isAir() ? "nothing was placed" : null;
+                    });
+            }
+            s.server(srv -> platform(srv));
+        }
     }
 
     // Twirl on three blocks in front of one still camera (a pumpkin on the grass, a bookshelf and an ore set in a

@@ -328,6 +328,8 @@
     }
   },
   "addons": {
+    "sdl": {"profile": {"1.20.1": "/home/emppu/.cache/studio/addons/sdl-1.20.1"}, "mods": ["fabric-api-*.jar", "sodium-*.jar", "sodiumdynamiclights-*.jar"], "packs": []},
+    "ct-sdl": {"profile": {"1.20.1": "/home/emppu/.cache/studio/addons/ct-sdl-1.20.1"}, "mods": ["indium-*.jar", "continuity-*.jar"], "packs": ["sbct-test.zip"]},
     "timber": {"profile": {"26.3": "/home/emppu/.cache/studio/addons/timber-26.3-{loader}", "26.2": "/home/emppu/.cache/studio/addons/timber-26.2-{loader}", "1.21.11": "/home/emppu/.cache/studio/addons/timber-1.21.11-{loader}", "1.21.1": "/home/emppu/.cache/studio/addons/timber-1.21.1-{loader}", "1.20.1": "/home/emppu/.cache/studio/addons/timber-1.20.1-{loader}"}, "mods": ["?fabric-api-*.jar", "vanilla_timber-*.jar"], "packs": []},
     "forgery": {"profile": {"1.20.1": "/home/emppu/.cache/studio/addons/forgery-1.20.1"}, "mods": ["forgery-*.jar"], "packs": []},
     "cutout": {"profile": "/home/emppu/Projects/Minecraft Datapacks/mods/SnappyBlocks/dev/cutout", "mods": [], "packs": ["sbcutout.zip"]},
