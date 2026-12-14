@@ -99,6 +99,8 @@
     "scenes": {
       "src/main/java/**/burst/Chip.java": ["burst", "breaks", "pulse", "mining", "particles"],
       "src/main/java/**/burst/DustArt.java": ["pop", "burst", "particles"],
+      "src/main/java/**/burst/Dust.java": ["particles", "dustview"],
+      "src/main/java/**/mixin/LevelRendererMixin.java": ["pop", "particles", "dustview"],
       "src/main/java/**/item/ItemFx.java": ["landing", "drops"],
       "src/main/java/**/mixin/ClientPacketListenerMixin.java": ["pickup", "pickupwalk", "merge"],
       "src/main/java/**/mixin/HudMixin.java": ["pickup", "pickupwalk"],

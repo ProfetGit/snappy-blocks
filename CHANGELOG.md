@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.94 — 2026-12-14
+
+- Minecraft 1.21.1 and 1.20.1: the placing dust is now drawn from the same view as the placed block. This should fix dust showing up away from the block when another mod shifts the view.
+- Nothing changes for Minecraft 26.4 in this version.
+
 ## 0.0.93 — 2026-12-14
 
 - Snappy Blocks now runs on Forge for Minecraft 26.4.

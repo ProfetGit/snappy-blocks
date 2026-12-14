@@ -17,7 +17,12 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.profetgit.snappyblocks.RenderPass;
 //?} else {
-/*import com.mojang.blaze3d.vertex.VertexConsumer;
+/*import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -61,6 +66,10 @@ public final class Dust {
     public static int made, rings;
     /** Cloud quads drawn, those drawn with no light at all (test hooks). */
     public static int drawn, dim;
+    /** Test hooks: leave a 2 block shift behind after the copies are drawn, as a leaking mod would (before 1.21.2); how far (blocks) the dust's view was from the copies' at the worst, and in how many frames it was measured. */
+    public static boolean testLeak;
+    public static double apartMax;
+    public static int measured;
 
     private Dust() {}
 
@@ -336,11 +345,90 @@ public final class Dust {
         }
     }
 //?} else {
-    /*// Before 1.21.2: after the see-through terrain (LevelRendererMixin), where the game's model view holds the camera's turn
+    /*// The view the block copies were drawn with this frame: the game's model view with the frame's pose, the projection and the camera
+    private static final Matrix4f VIEW = new Matrix4f(), PROJECTION = new Matrix4f();
+    private static final Quaternionf seenRot = new Quaternionf();
+    private static VertexSorting seenSorting;
+    private static boolean seen;
+    private static Vec3 seenCam = Vec3.ZERO;
+
+    public static void forget() {
+        seen = false;
+    }
+
+    public static void remember(PoseStack ps, Camera camera) {
+        if (LIVE.isEmpty()) return;
+        VIEW.set(RenderSystem.getModelViewMatrix()).mul(ps.last().pose());
+        PROJECTION.set(RenderSystem.getProjectionMatrix());
+        seenSorting = RenderSystem.getVertexSorting();
+        seenCam = camera.getPosition();
+        seenRot.set(camera.rotation());
+        seen = true;
+    }
+
+    public static void leak(PoseStack ps) {
+        if (!testLeak) return;
+//? if >=1.21 {
+        RenderSystem.getModelViewStack().translate(2, 0, 0);
+        RenderSystem.applyModelViewMatrix();
+//?} else {
+        /^ps.translate(2, 0, 0);
+^///?}
+    }
+
+    public static void unleak(PoseStack ps) {
+        if (!testLeak) return;
+//? if >=1.21 {
+//?} else {
+        /^ps.translate(-2, 0, 0);
+^///?}
+    }
+
+    private static void measure(double[] at, Vec3 cam) {
+        Vector4f a = VIEW.transform(new Vector4f((float) (at[0] - seenCam.x), (float) (at[1] - seenCam.y), (float) (at[2] - seenCam.z), 1));
+        Vector4f b = new Matrix4f(RenderSystem.getModelViewMatrix()).transform(new Vector4f((float) (at[0] - cam.x), (float) (at[1] - cam.y), (float) (at[2] - cam.z), 1));
+        apartMax = Math.max(apartMax, a.sub(b).length());
+        measured++;
+    }
+
+    // Before 1.21.2: after the see-through terrain (LevelRendererMixin). Drawn with the view the block copies were drawn with, not
+    // with whatever the game's matrices hold by now: a mod that leaves a shift on the frame's pose or the model view moves the
+    // dust (and the particles) but not the copies. Without that view (the copies' hook did not run this frame): as it stands.
     public static void draw(Camera camera) {
         if (LIVE.isEmpty()) return;
+        if (!seen) {
+            drawAll(camera.getPosition(), camera.rotation(), false);
+            return;
+        }
+        seen = false;
+        Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        VertexSorting sorting = RenderSystem.getVertexSorting();
+//? if >=1.21 {
+        org.joml.Matrix4fStack stack = RenderSystem.getModelViewStack();
+        stack.pushMatrix();
+        stack.set(VIEW);
+//?} else {
+        /^PoseStack stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.last().pose().set(VIEW);
+^///?}
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.setProjectionMatrix(PROJECTION, seenSorting);
+        try {
+            drawAll(seenCam, seenRot, true);
+        } finally {
+//? if >=1.21 {
+            stack.popMatrix();
+//?} else {
+            /^stack.popPose();
+^///?}
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(projection, sorting);
+        }
+    }
+
+    private static void drawAll(Vec3 cam, Quaternionf rotation, boolean measuring) {
         double now = Clock.now();
-        Vec3 cam = camera.getPosition();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         for (Iterator<Cloud> it = LIVE.iterator(); it.hasNext(); ) {
             Cloud c = it.next();
@@ -349,7 +437,7 @@ public final class Dust {
                 it.remove();
                 continue;
             }
-            Quad q = c.quad(age, cam, camera.rotation());
+            Quad q = c.quad(age, cam, rotation);
             RenderType type = RenderType.text(DustArt.id(c.sheet));
             VertexConsumer out = buffers.getBuffer(type);
             for (int i = 0; i < 4; i++) {
@@ -359,6 +447,7 @@ public final class Dust {
                 /^out.vertex(q.x[i], q.y[i], q.z[i]).color(q.r, q.g, q.b, q.a).uv(q.u[i], q.v[i]).uv2(q.light).endVertex();
 ^///?}
             }
+            if (measuring) measure(c.at, cam);
             buffers.endBatch(type);
         }
     }

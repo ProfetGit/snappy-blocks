@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 // Scenes for player reports that need another mod or screen; only when named.
 final class ReportScenes {
-    static final List<String> NAMES = List.of("pausemenu", "sable", "sable_settings", "othermod", "blinkitems", "cutout", "plantplace", "plantsway");
+    static final List<String> NAMES = List.of("pausemenu", "sable", "sable_settings", "othermod", "blinkitems", "cutout", "plantplace", "plantsway", "dustview");
 
     private ReportScenes() {}
 
@@ -39,6 +39,7 @@ final class ReportScenes {
             case "cutout" -> cutout(s);
             case "plantplace" -> plantPlace(s);
             case "plantsway" -> plantSway(s);
+            case "dustview" -> dustView(s);
             default -> blinkItems(s);
         }
     }
@@ -429,6 +430,73 @@ final class ReportScenes {
             }
             if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
         });
+    }
+
+    // GitHub issue 70: the placing dust drawn with another view than the block (before 1.21.2 it is drawn late in the frame, with whatever
+    // the game's matrices hold then). The player's settings; once plain, once with a 2 block shift left behind after the copies (Dust.testLeak)
+    private static void dustView(Script s) {
+        int[] base = new int[2];
+        Object[] saved = new Object[1];
+        BlockPos at = new BlockPos(0, Y, 0);
+        s.server(srv -> {
+            Scenarios.clearArea(srv);
+            cmd(srv, "fill -6 " + (Y - 1) + " -4 6 " + (Y - 1) + " 6 minecraft:smooth_stone");
+            cmd(srv, "fill 0 " + Y + " -2 0 " + (Y + 1) + " -2 minecraft:stone");
+            cmd(srv, "gamemode survival @p");
+            cmd(srv, "clear @p");
+            cmd(srv, "item replace entity @p hotbar.0 with minecraft:oak_planks 32");
+            cmd(srv, "tp @p 0.5 " + (Y + 2) + " -1.5 0 57");
+        }).waitTicks(40).run(mc -> {
+            Config c = Config.get();
+            saved[0] = new Object[] {c.calm, c.placeEffect, c.placeStrength, c.cubes, c.enabled, c.chips};
+            c.calm = true;
+            c.placeEffect = "shockwave";
+            c.placeStrength = 55;
+            c.cubes = true;
+            c.enabled = c.chips = true;
+            TestCompat.selectSlot(mc.player, 0);
+            if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        });
+        for (boolean leak : new boolean[] {false, true}) {
+            String name = leak ? "on" : "off";
+            s.run(mc -> {
+                Dust.testLeak = leak;
+                Dust.apartMax = 0;
+                Dust.measured = 0;
+                base[0] = Dust.rings;
+                base[1] = Dust.drawn;
+                Scenarios.aim(mc, at);
+                SelfTest.startCapture("dustview-" + name, 56);
+            }).waitTicks(2).run(mc -> use(mc, at.below())).waitTicks(16).check("dustview_" + name, mc -> {
+                SelfTest.stopCapture();
+                Dust.testLeak = false;
+                SnappyBlocks.LOG.info("[selftest] dustview {}: {} rings, {} quads drawn, dust view {} blocks from the copies' view at the worst over {} frames",
+                    name, Dust.rings - base[0], Dust.drawn - base[1], Dust.apartMax, Dust.measured);
+                if (Dust.rings == base[0]) return "no ring";
+                if (Dust.drawn == base[1]) return "no cloud drawn";
+                return apartFail();
+            }).server(srv -> cmd(srv, "setblock 0 " + Y + " 0 minecraft:air")).waitTicks(12);
+        }
+        s.run(mc -> {
+            Object[] v = (Object[]) saved[0];
+            Config c = Config.get();
+            c.calm = (boolean) v[0];
+            c.placeEffect = (String) v[1];
+            c.placeStrength = (int) v[2];
+            c.cubes = (boolean) v[3];
+            c.enabled = (boolean) v[4];
+            c.chips = (boolean) v[5];
+            if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+        }).server(srv -> cmd(srv, "fill 0 " + Y + " -2 0 " + (Y + 1) + " -2 minecraft:air"));
+    }
+
+    private static String apartFail() {
+//? if >=1.21.2 {
+        return null;
+//?} else {
+        /*if (Dust.measured == 0) return "the dust's view was never measured";
+        return Dust.apartMax < 0.05 ? null : String.format("dust drawn %.2f blocks from the block", Dust.apartMax);
+*///?}
     }
 
     private static void use(Minecraft mc, BlockPos on) {

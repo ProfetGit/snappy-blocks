@@ -218,6 +218,13 @@ public abstract class LevelRendererMixin {
         Bursts.levelEvent(type, pos, data);
     }
 
+    // a view remembered by the copies' hook is for the dust draw of the same frame only
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void snappy_blocks$frame(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
+        Matrix4f view, Matrix4f projection, CallbackInfo ci) {
+        Dust.forget();
+    }
+
     // after the see-through terrain and the particles, before the clouds in the sky: the placing effect's dust
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/client/Options;getCloudsType()Lnet/minecraft/client/CloudStatus;"))
     private void snappy_blocks$dust(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
@@ -230,6 +237,7 @@ public abstract class LevelRendererMixin {
         target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V"))
     private void snappy_blocks$submit(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
         Matrix4f view, Matrix4f projection, CallbackInfo ci, @Local PoseStack ps, @Local MultiBufferSource.BufferSource buffers) {
+        Dust.remember(ps, camera);
         RenderPass pass = new RenderPass(ps, buffers, camera.getPosition(), projection, view);
         Pops.submit(pass);
         Pulses.submit(pass);
@@ -238,6 +246,7 @@ public abstract class LevelRendererMixin {
         Ghosts.submit(pass);
         Ghosts.spentNanos += System.nanoTime() - t0;
         pass.flush();
+        Dust.leak(ps);
     }
 
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
@@ -290,11 +299,19 @@ public abstract class LevelRendererMixin {
         Bursts.levelEvent(type, pos, data);
     }
 
+    // a view remembered by the copies' hook is for the dust draw of the same frame only
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void snappy_blocks$frame(PoseStack ps, float partial, long finishNanos, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
+        Matrix4f projection, CallbackInfo ci) {
+        Dust.forget();
+    }
+
     // after the see-through terrain and the particles, before the clouds in the sky: the placing effect's dust
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/client/Options;getCloudsType()Lnet/minecraft/client/CloudStatus;"))
     private void snappy_blocks$dust(PoseStack ps, float partial, long finishNanos, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
         Matrix4f projection, CallbackInfo ci) {
         Dust.draw(camera);
+        Dust.unleak(ps);
     }
 
     // after the entities, before their buffers are flushed: the copies, items in flight and the block-entity pops share vanilla's batches
@@ -302,6 +319,7 @@ public abstract class LevelRendererMixin {
         target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V"))
     private void snappy_blocks$submit(PoseStack ps, float partial, long finishNanos, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
         Matrix4f projection, CallbackInfo ci, @Local MultiBufferSource.BufferSource buffers) {
+        Dust.remember(ps, camera);
         RenderPass pass = new RenderPass(ps, buffers, camera.getPosition(), projection, new Matrix4f(ps.last().pose()));
         Pops.submit(pass);
         Pulses.submit(pass);
@@ -310,6 +328,7 @@ public abstract class LevelRendererMixin {
         Ghosts.submit(pass);
         Ghosts.spentNanos += System.nanoTime() - t0;
         pass.flush();
+        Dust.leak(ps);
     }
 
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
