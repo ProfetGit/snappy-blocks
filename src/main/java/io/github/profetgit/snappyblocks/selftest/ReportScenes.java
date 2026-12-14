@@ -60,7 +60,7 @@ final class ReportScenes {
         }
     }
 
-    // Sable: a plate of blocks made into a sub-level; placing on it, mining it and breaking it with the real crosshair
+    // Sable: a turned plate of blocks as a sub-level; placing, mining and breaking animate on it
     private static void sable(Script s) {
         BlockPos[] at = new BlockPos[1];
         int[] base = new int[3];
@@ -70,6 +70,7 @@ final class ReportScenes {
             cmd(srv, "tp @p 0.5 " + Y + " -2.0 0 22");
             cmd(srv, "fill -1 " + Y + " 0 1 " + Y + " 2 minecraft:cobblestone");
         }).waitTicks(20).server(srv -> cmd(srv, "sable assemble area -1 " + Y + " 0 1 " + Y + " 2"))
+            .waitTicks(10).server(srv -> cmd(srv, "sable teleport @e 0.5 " + (Y + 0.3) + " 1.5 35 0"))
             .server(srv -> cmd(srv, "item replace entity @p weapon.mainhand with minecraft:gold_block 8")).waitTicks(80)
             .check("sable_aim", mc -> {
                 if (!(mc.hitResult instanceof BlockHitResult h) || mc.level.getBlockState(h.getBlockPos()).isAir()) return "no block under the crosshair: " + mc.hitResult;
@@ -82,25 +83,39 @@ final class ReportScenes {
                 base[0] = Pops.started;
                 SelfTest.startCapture("sable-place", 24);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, h);
-            }).waitTicks(2).check("sable_place_no_pop", mc -> {
+            }).waitTicks(2).check("sable_place_pops", mc -> {
                 if (mc.level.getBlockState(at[0]).isAir()) return "nothing was placed at " + at[0];
                 int pops = Pops.started - base[0];
-                return pops == 0 && Hidden.isEmpty() ? null : pops + " pops, hidden empty " + Hidden.isEmpty();
-            }).waitTicks(40).run(mc -> {
+                return pops == 1 ? null : pops + " pops";
+            }).waitTicks(40).check("sable_place_handed_off", mc -> Hidden.isEmpty() ? null : "still hidden").run(mc -> {
                 SelfTest.stopCapture();
                 SelfTest.startCapture("sable-after", 1);
                 base[1] = Pulses.started;
                 base[2] = Bursts.started;
-                Config.get().pulseStyle = "shake";
-            }).waitTicks(3).run(mc -> Pulses.hit(at[0], Direction.NORTH)).waitTicks(2)
-            .check("sable_mine_no_pulse", mc -> Pulses.started == base[1] && Hidden.isEmpty() ? null : (Pulses.started - base[1]) + " pulses")
-            .server(srv -> {
-            }).run(mc -> mc.gameMode.startDestroyBlock(at[0], Direction.UP)).waitTicks(20)
-            .check("sable_break_no_burst", mc -> {
-                Config.get().pulseStyle = "pulse";
+            }).waitTicks(3).run(mc -> {
+                SelfTest.startCapture("sable-mine", 30);
+                Pulses.hit(at[0], Direction.UP);
+            }).waitTicks(3).run(mc -> Pulses.hit(at[0], Direction.UP)).waitTicks(3)
+            .check("sable_mine_pulses", mc -> Pulses.started > base[1] ? null : "no pulse")
+            .waitTicks(20).run(mc -> {
+                SelfTest.stopCapture();
+                SelfTest.startCapture("sable-break", 30);
+                mc.gameMode.startDestroyBlock(at[0], Direction.UP);
+            }).waitTicks(20)
+            .check("sable_break_bursts", mc -> {
+                SelfTest.stopCapture();
                 if (!mc.level.getBlockState(at[0]).isAir()) return "the block did not break";
-                return Bursts.started == base[2] ? null : (Bursts.started - base[2]) + " bursts";
-            });
+                return Bursts.started > base[2] && Hidden.isEmpty() ? null : (Bursts.started - base[2]) + " bursts, hidden empty " + Hidden.isEmpty();
+            })
+            // and on a sub-level in motion: pushed up, then placed on at the slowest speed
+            .server(srv -> cmd(srv, "sable physics impulse @e linear 0 60 0 global")).waitTicks(2).run(mc -> {
+                SelfTest.stopCapture();
+                Config.get().popSpeed = 40;
+                base[0] = Pops.started;
+                SelfTest.startCapture("sable-moving", 30);
+                if (mc.hitResult instanceof BlockHitResult h && !mc.level.getBlockState(h.getBlockPos()).isAir()) mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, h);
+            }).waitTicks(1).check("sable_moving_pops", mc -> Pops.started > base[0] ? null : "no pop on the moving sub-level, aimed at " + mc.hitResult)
+            .waitTicks(30).run(mc -> Config.get().popSpeed = 100);
         // the ordinary world next to it still animates
         s.run(mc -> base[0] = Pops.started).server(srv -> cmd(srv, "tp @p 8.5 " + Y + " -2.0 0 35")).waitTicks(20).run(mc -> {
             BlockPos floor = new BlockPos(8, Y - 1, 0);

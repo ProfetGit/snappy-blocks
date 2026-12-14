@@ -65,6 +65,8 @@ public final class Pops {
     static final int CAP = 64;
 
     static final class Pop {
+        // the Sable sub-level holding the block, or null
+        Object sub;
         final BlockPos pos;
         BlockState state;
         final double t0;
@@ -223,7 +225,7 @@ public final class Pops {
                     // the server refused the placement: the copy shrinks out where it was
                     denied++;
                     double t = Clock.now() - p.t0;
-                    Bursts.fade(p.pos, p.state, p.releaseNs != 0 || p.style != Place.Style.POP ? 1 : scale(p, t), p.px, p.py, p.pz);
+                    if (p.sub == null) Bursts.fade(p.pos, p.state, p.releaseNs != 0 || p.style != Place.Style.POP ? 1 : scale(p, t), p.px, p.py, p.pz);
                 }
                 cancel(p);
             } else {
@@ -232,7 +234,7 @@ public final class Pops {
             }
             return;
         }
-        if (!Config.get().enabled || !popOn() && !Puff.on() || Compat.onSubLevel(Minecraft.getInstance().level, pos)) return;
+        if (!Config.get().enabled || !popOn() && !Puff.on()) return;
         if (!(Probe.empty(old) || old.canBeReplaced()) || Probe.empty(now)) return;
         // of the blocks that can be built over only plants move, and not when one merely changes (leaf litter filling up)
         if (now.canBeReplaced() && (!replaceablePlant(now) || old.getBlock() == now.getBlock())) return;
@@ -371,7 +373,7 @@ public final class Pops {
         boolean second = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
             || state.hasProperty(BlockStateProperties.BED_PART) && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD;
         boolean popped = popOn() && start(pos, state, t0, half, mode);
-        if (!second && drawnLikeModel(state)) {
+        if (!second && drawnLikeModel(state) && !Compat.onSubLevel(Minecraft.getInstance().level, pos)) {
             Pop p = popped ? POPS.get(pos.asLong()) : null;
             // the effect comes when the block lands
             Puff.queue(pos, state, support(pos, mode), t0 + (p == null || p.style == Place.Style.POP ? Puff.delay() : Place.travel(p.style)));
@@ -415,8 +417,9 @@ public final class Pops {
         Pop p = new Pop(pos, state, t0, px, py, pz);
         p.entity = kind == Kind.ENTITY;
         p.regrow = mode == REGROW;
+        p.sub = Compat.subLevel(level, pos);
         p.render.init(level, pos, state);
-        Place.fit(p, mode == REGROW ? Place.Style.POP : Place.style(), level, mc.player, support);
+        Place.fit(p, mode == REGROW || p.sub != null ? Place.Style.POP : Place.style(), level, mc.player, support);
         // a copy that moves off its spot shows sides the neighbours hid
         p.render.allSides = p.style != Place.Style.POP;
         POPS.put(pos.asLong(), p);
@@ -570,7 +573,7 @@ public final class Pops {
         for (Pop p : POPS.values()) {
             if (p.entity) continue;
             ps.pushPose();
-            ps.translate(p.pos.getX() - cam.x, p.pos.getY() - cam.y, p.pos.getZ() - cam.z);
+            Compat.toBlock(p.sub, ps, cam, p.pos);
             if (p.releaseNs == 0) pose(ps, p, now - p.t0);
             p.render.draw(pass);
             ps.popPose();
@@ -590,7 +593,7 @@ public final class Pops {
             for (Pop p : POPS.values()) {
                 if (p.entity) continue;
                 ps.pushPose();
-                ps.translate(p.pos.getX() - cam.x, p.pos.getY() - cam.y, p.pos.getZ() - cam.z);
+                Compat.toBlock(p.sub, ps, cam, p.pos);
                 if (p.releaseNs == 0) pose(ps, p, now - p.t0);
                 if (p.style != Place.Style.POP) p.render.turn(p.releaseNs == 0 ? unturn.mul(ps.last().normal(), turn) : null);
                 p.render.draw(pass);

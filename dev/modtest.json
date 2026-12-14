@@ -213,6 +213,7 @@
       "jobs": [
         {"mc": "26.4", "loader": "fabric", "scenes": "all"},
         {"mc": "26.4", "loader": "neoforge", "scenes": "smoke"},
+        {"mc": "26.4", "loader": "forge", "scenes": "smoke"},
         {"mc": "1.21.1", "loader": "fabric", "scenes": "all"},
         {"mc": "1.21.1", "loader": ["neoforge", "forge", "quilt"], "scenes": "smoke"},
         {"mc": "1.20.1", "loader": "fabric", "scenes": "all"},
@@ -346,6 +347,7 @@
       ],
       "packs": []
     },
+    "sodium06": {"profile": {"1.21.1": "/home/emppu/.cache/studio/addons/sodium06-1.21.1"}, "mods": ["sodium-*.jar"], "packs": []},
     "sodium": {
       "profile": {
         "26.3": "Fabric 26.3",

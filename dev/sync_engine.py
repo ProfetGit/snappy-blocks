@@ -69,6 +69,7 @@ ENGINE = [
     "mixin/SectionCompilerMixin.java",
     "mixin/ModelBlockRendererMixin.java",
     "mixin/compat/SodiumMeshingTaskMixin.java",
+    "mixin/compat/SodiumMeshingTaskInit4Mixin.java",
     "mixin/compat/SodiumMeshingTaskInit6Mixin.java",
     "mixin/compat/SodiumMeshingTaskInit7Mixin.java",
     "mixin/compat/SodiumMeshingTaskInit8Mixin.java",

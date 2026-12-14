@@ -76,6 +76,8 @@ public final class Bursts {
     static final double FAN_STEP = 0.5;
 
     static final class Burst {
+        // the Sable sub-level holding the block, or null
+        Object sub;
         final BlockPos pos;
         final BlockState state;
         /** The face the block was mined from, null for a break in one hit. */
@@ -247,10 +249,12 @@ public final class Bursts {
     private static void start(BlockPos pos, BlockState state) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null || !Pops.drawnLikeModel(state) || Compat.onSubLevel(level, pos) || Compat.timberChop(pos)) return;
+        if (level == null || mc.player == null || !Pops.drawnLikeModel(state) || Compat.timberChop(pos)) return;
         if (Compat.harvestSweep && state.is(BlockTags.CROPS)) return;
         // the camera, not the player: in a replay the two can be far apart
-        double d2 = mc.gameRenderer.mainCamera().position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        Object sub = Compat.subLevel(level, pos);
+        // a sub-level's blocks are stored far from where they show: always near enough
+        double d2 = sub != null ? 0 : mc.gameRenderer.mainCamera().position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         if (d2 > RANGE * RANGE) return;
         if (budgetTick != Clock.ticks()) {
             budgetTick = Clock.ticks();
@@ -263,6 +267,7 @@ public final class Bursts {
         }
         double now = Clock.now();
         Burst b = new Burst(pos, state, now, now + Rtt.ticks() + 4);
+        b.sub = sub;
         b.face = Pulses.minedFace(pos);
         b.lite = !full;
         b.bare = !Pops.hasQuads(state);
@@ -588,7 +593,8 @@ public final class Bursts {
                     ps.scale((float) sc[2], (float) sc[2], (float) sc[2]);
                     ps.translate(-b.px, -b.py, -b.pz);
                 } else {
-                    ps.translate(b.cx - cam.x, b.pos.getY() + sc[4] - cam.y, b.cz - cam.z);
+                    Compat.toBlock(b.sub, ps, cam, b.pos);
+                    ps.translate(b.cx - b.pos.getX(), sc[4], b.cz - b.pos.getZ());
                     ps.scale((float) sc[0], (float) sc[1], (float) sc[0]);
                     ps.translate(0, 0.5, 0);
                     // rotateAround: the one rotation every version's PoseStack names alike
@@ -596,7 +602,7 @@ public final class Bursts {
                     ps.scale((float) sc[2], (float) sc[2], (float) sc[2]);
                     ps.translate(-0.5, -0.5, -0.5);
                 }
-                if (b.fade || !Looks.draw(pass, base, b.state, b.pos, sc[3])) b.whole.draw(pass);
+                if (b.fade || b.sub != null || !Looks.draw(pass, base, b.state, b.pos, sc[3])) b.whole.draw(pass);
                 ps.popPose();
             }
         } finally {

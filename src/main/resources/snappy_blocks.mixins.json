@@ -47,6 +47,7 @@
     "compat.SodiumNonTerrainAoMixin",
     "compat.SodiumOldLightMixin",
     "compat.SodiumLightMixin",
+    "compat.SodiumMeshingTaskInit4Mixin",
     "compat.SodiumMeshingTaskInit6Mixin",
     "compat.SodiumMeshingTaskInit7Mixin",
     "compat.SodiumMeshingTaskInit8Mixin",

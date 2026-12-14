@@ -1,5 +1,10 @@
 package io.github.profetgit.snappyblocks;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniondc;
+import org.joml.Quaternionf;
+import org.joml.Vector3dc;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -60,6 +65,9 @@ public final class Compat {
     /*public static final boolean THIN = false;
 *///?}
 
+    private static MethodHandle renderPose;
+    private static final MethodHandle[] POSE = new MethodHandle[4];
+
     private Compat() {}
 
     static void detect() {
@@ -94,7 +102,17 @@ public final class Compat {
                     Object companion = api.getField("INSTANCE").get(null);
                     subLevelAt = MethodHandles.publicLookup().findVirtual(api, "getContaining", MethodType.methodType(access, Level.class, Vec3i.class))
                         .bindTo(companion).asType(MethodType.methodType(Object.class, Level.class, Vec3i.class));
-                    found(mod, "blocks on its sub-levels are left still");
+                    Class<?> client = Class.forName("dev.ryanhcode.sable.companion.ClientSubLevelAccess");
+                    Class<?> pose = Class.forName("dev.ryanhcode.sable.companion.math.Pose3dc");
+                    renderPose = MethodHandles.publicLookup().findVirtual(client, "renderPose", MethodType.methodType(pose))
+                        .asType(MethodType.methodType(Object.class, Object.class));
+                    String[] names = {"position", "orientation", "rotationPoint", "scale"};
+                    Class<?>[] types = {Vector3dc.class, Quaterniondc.class, Vector3dc.class, Vector3dc.class};
+                    for (int i = 0; i < names.length; i++) {
+                        POSE[i] = MethodHandles.publicLookup().findVirtual(pose, names[i], MethodType.methodType(types[i]))
+                            .asType(MethodType.methodType(Object.class, Object.class));
+                    }
+                    found(mod, "placing, mining and breaking follow its sub-levels");
                 } catch (ReflectiveOperationException | LinkageError e) {
                     SnappyBlocks.LOG.warn("Snappy Blocks: Sable found, but not its sub-level lookup ({})", e.toString());
                 }
@@ -164,13 +182,44 @@ public final class Compat {
      * far from where Sable shows it, so such a block gets no animation of ours.
      */
     public static boolean onSubLevel(Level level, BlockPos pos) {
-        if (subLevelAt == null || level == null) return false;
+        return subLevel(level, pos) != null;
+    }
+
+    /** The Sable sub-level holding the block, or null. */
+    public static Object subLevel(Level level, BlockPos pos) {
+        if (subLevelAt == null || level == null) return null;
         try {
-            return (Object) subLevelAt.invokeExact(level, (Vec3i) pos) != null;
+            return (Object) subLevelAt.invokeExact(level, (Vec3i) pos);
         } catch (Throwable t) {
             subLevelAt = null;
             SnappyBlocks.LOG.warn("Snappy Blocks: Sable's sub-level lookup failed, no longer asked ({})", t.toString());
-            return false;
+            return null;
+        }
+    }
+
+    /** A camera-relative pose moved to the block's corner: in the world, or where its Sable sub-level shows it. */
+    public static void toBlock(Object sub, PoseStack ps, Vec3 cam, BlockPos pos) {
+        if (sub != null) subLevelPose(sub, ps, cam, pos);
+        else ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
+    }
+
+    /**
+     * Moves a camera-relative pose to the corner of a sub-level's block, where Sable shows it this frame: position,
+     * then turn and scale about the sub-level's rotation point.
+     */
+    public static void subLevelPose(Object sub, PoseStack ps, Vec3 cam, BlockPos pos) {
+        try {
+            Object pose = (Object) renderPose.invokeExact(sub);
+            Vector3dc at = (Vector3dc) (Object) POSE[0].invokeExact(pose);
+            Quaterniondc turn = (Quaterniondc) (Object) POSE[1].invokeExact(pose);
+            Vector3dc pivot = (Vector3dc) (Object) POSE[2].invokeExact(pose);
+            Vector3dc scale = (Vector3dc) (Object) POSE[3].invokeExact(pose);
+            ps.translate(at.x() - cam.x, at.y() - cam.y, at.z() - cam.z);
+            ps.rotateAround(new Quaternionf(turn), 0, 0, 0);
+            ps.scale((float) scale.x(), (float) scale.y(), (float) scale.z());
+            ps.translate(pos.getX() - pivot.x(), pos.getY() - pivot.y(), pos.getZ() - pivot.z());
+        } catch (Throwable t) {
+            throw new IllegalStateException("Sable's sub-level pose", t);
         }
     }
 

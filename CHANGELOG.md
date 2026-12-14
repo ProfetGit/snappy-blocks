@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.93 — 2026-12-14
+
+- Snappy Blocks now runs on Forge for Minecraft 26.4.
+- With Sable physics on Minecraft 1.21.1, placing, mining and breaking blocks on moving builds are now animated.
+- Fixed on Minecraft 1.21.1: with Sodium 0.6 installed, placed blocks appeared at once without the placing animation.
+
 ## 0.0.90 — 2026-12-10
 
 - Fixed on Minecraft 1.20.1: with Sodium Dynamic Lights, Indium and Continuity (connected textures) installed together, blocks being placed or mined could turn dark by the light of a torch in your hand.

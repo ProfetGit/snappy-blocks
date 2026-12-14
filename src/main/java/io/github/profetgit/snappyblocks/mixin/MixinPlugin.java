@@ -37,6 +37,8 @@ public final class MixinPlugin implements IMixinConfigPlugin {
         "SodiumMeshingTaskInit7Mixin", "<init>(Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;ILorg/joml/Vector3dc;"
             + "Lnet/caffeinemc/mods/sodium/client/world/cloned/ChunkRenderContext;"
             + "Lnet/caffeinemc/mods/sodium/client/render/chunk/translucent_sorting/SortBehavior;ZZ)V",
+        "SodiumMeshingTaskInit4Mixin", "<init>(Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;ILorg/joml/Vector3dc;"
+            + "Lnet/caffeinemc/mods/sodium/client/world/cloned/ChunkRenderContext;)V",
         "SodiumMeshingTaskInit6Mixin", "<init>(Lnet/caffeinemc/mods/sodium/client/render/chunk/RenderSection;ILorg/joml/Vector3dc;"
             + "Lnet/caffeinemc/mods/sodium/client/world/cloned/ChunkRenderContext;"
             + "Lnet/caffeinemc/mods/sodium/client/render/chunk/translucent_sorting/SortBehavior;Z)V",

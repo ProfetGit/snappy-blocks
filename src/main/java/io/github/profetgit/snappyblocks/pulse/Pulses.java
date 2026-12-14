@@ -61,6 +61,8 @@ public final class Pulses {
     static final double CRACK_OUT = 1.002;
 
     static final class Pulse {
+        // the Sable sub-level holding the block, or null
+        Object sub;
         final BlockPos pos;
         final BlockState state;
         final double t0;
@@ -245,8 +247,10 @@ public final class Pulses {
         Pulse running = PULSES.get(pos.asLong());
         if (running != null && Clock.now() - (running.flows() ? running.fed : running.t0) < Math.max(0.5, Tune.get(TICKS))) return;
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null || Compat.onSubLevel(level, pos) || Compat.timberChop(pos) && !Compat.THIN) return;
-        if (mc.player.distanceToSqr(Vec3.atCenterOf(pos)) > RANGE * RANGE) return;
+        if (level == null || mc.player == null || Compat.timberChop(pos) && !Compat.THIN) return;
+        // a sub-level's blocks are stored far from where they show
+        Object sub = Compat.subLevel(level, pos);
+        if (sub == null && mc.player.distanceToSqr(Vec3.atCenterOf(pos)) > RANGE * RANGE) return;
         BlockState state = level.getBlockState(pos);
         if (Probe.empty(state)) return;
         BlockPos at = pos.immutable();
@@ -256,6 +260,7 @@ public final class Pulses {
         } else if (eligible(state) && !Pops.popping(at) && (Tune.get(SHADED) > 0.5 || !ShaderPack.active())) {
             Pulse p = new Pulse(at, state, Clock.now(), face, hits);
             p.render.init(level, at, state);
+            p.sub = sub;
             if (p.style == Style.SHAKE) {
                 p.render.allSides = true;
                 p.hidden = true;
@@ -497,7 +502,8 @@ public final class Pulses {
         for (Pulse p : PULSES.values()) {
             if (p.style != Style.SHAKE) continue;
             pass.ps.pushPose();
-            pose(pass.ps, p.shape(now), p.pos.getX() + 0.5 - pass.cam.x, p.pos.getY() + 0.5 - pass.cam.y, p.pos.getZ() + 0.5 - pass.cam.z, 1);
+            Compat.toBlock(p.sub, pass.ps, pass.cam, p.pos);
+            pose(pass.ps, p.shape(now), 0.5, 0.5, 0.5, 1);
             p.render.draw(pass);
             pass.ps.popPose();
         }
@@ -547,7 +553,8 @@ public final class Pulses {
                 double[] shape = p.shape(now);
                 if (p.flows()) measure(p, shape, now);
                 ps.pushPose();
-                pose(ps, shape, p.pos.getX() + 0.5 - cam.x, p.pos.getY() + 0.5 - cam.y, p.pos.getZ() + 0.5 - cam.z, 1);
+                Compat.toBlock(p.sub, ps, cam, p.pos);
+                pose(ps, shape, 0.5, 0.5, 0.5, 1);
                 p.render.draw(pass);
                 ps.popPose();
             }
