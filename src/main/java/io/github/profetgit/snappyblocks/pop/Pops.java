@@ -30,11 +30,13 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.GrowingPlantBlock;
 import net.minecraft.world.level.block.HangingRootsBlock;
@@ -109,6 +111,7 @@ public final class Pops {
      */
     private record Unsounded(BlockState state, long tick) {}
     private static final Long2ObjectOpenHashMap<Unsounded> UNSOUNDED = new Long2ObjectOpenHashMap<>();
+    private static final Reference2BooleanOpenHashMap<Block> RENDERED = new Reference2BooleanOpenHashMap<>();
     private static final Reference2BooleanOpenHashMap<BlockState> QUADS = new Reference2BooleanOpenHashMap<>();
     private static final double REMOTE_RANGE = 16;
     static final String REGROW_TICKS = Tune.def("deny.regrow", 4);
@@ -134,6 +137,7 @@ public final class Pops {
         SOUNDS.clear();
         UNSOUNDED.clear();
         QUADS.clear();
+        RENDERED.clear();
         Hidden.clear();
     }
 
@@ -297,6 +301,22 @@ public final class Pops {
         boolean quads = hasQuads(s);
         if (!renderer) return quads && !stillInPack(s) ? Kind.MESH : Kind.NONE;
         return quads ? Kind.NONE : Kind.ENTITY;
+    }
+
+    /** A modded block drawn by its block-entity renderer: a copy of its model would show a plain cube (the removed block's entity is gone, so one is made from the state). */
+    public static boolean modRenderer(BlockState s) {
+        if (!(s.getBlock() instanceof EntityBlock eb) || BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")) return false;
+        if (RENDERED.containsKey(s.getBlock())) return RENDERED.getBoolean(s.getBlock());
+        Minecraft mc = Minecraft.getInstance();
+        boolean r;
+        try {
+            BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, s);
+            r = be != null && mc.getBlockEntityRenderDispatcher().getRenderer(be) != null;
+        } catch (RuntimeException e) {
+            r = false;
+        }
+        RENDERED.put(s.getBlock(), r);
+        return r;
     }
 
     /** Chests, banners and the like: MODEL (with an empty model) in 26.x, ENTITYBLOCK_ANIMATED or INVISIBLE (banner) before 1.21.2. */

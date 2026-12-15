@@ -844,6 +844,8 @@ final class Scenarios {
             int x = i - 2;
             s.server(srv -> cmd(srv, "setblock " + x + " " + Y + " 0 minecraft:air destroy")).waitTicks(12);
         }
+        s.check("burst_vanilla_renderers", mc -> !Pops.modRenderer(Blocks.CHEST.defaultBlockState()) && !Pops.modRenderer(Blocks.LECTERN.defaultBlockState())
+            ? null : "a vanilla block entity block would skip its burst");
         s.waitTicks(30).check("burst_server", mc -> {
             int started = Bursts.started - base[0], claimed = Bursts.claimed - base[1], revealed = Bursts.revealed - base[2], dogs = Bursts.watchdogs - base[3];
             SnappyBlocks.LOG.info("[selftest] burst server: {} bursts, {} claimed, {} revealed, {} watchdog, {} live, {} hidden", started, claimed, revealed, dogs,

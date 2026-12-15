@@ -249,7 +249,7 @@ public final class Bursts {
     private static void start(BlockPos pos, BlockState state) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null || !Pops.drawnLikeModel(state) || Compat.timberChop(pos)) return;
+        if (level == null || mc.player == null || !Pops.drawnLikeModel(state) || Pops.modRenderer(state) || Compat.timberChop(pos)) return;
         if (Compat.harvestSweep && state.is(BlockTags.CROPS)) return;
         // the camera, not the player: in a replay the two can be far apart
         Object sub = Compat.subLevel(level, pos);
