@@ -48,6 +48,8 @@ public final class PopRenderState extends MovingBlockRenderState {
     // each side's shade while the copy is turned (index = Direction ordinal)
     private final float[] shades = new float[6];
     private boolean turned;
+    /** The block's model picks its texture from the blocks around it (Continuity and the like): they must see the real ones. */
+    private boolean connected;
 
     /** The animation's turn of the copy ({@code normals}; null = none): each side takes the shade of where it now faces. */
     public void turn(Matrix3fc normals) {
@@ -74,6 +76,7 @@ public final class PopRenderState extends MovingBlockRenderState {
         this.blockPos = pos;
         this.randomSeedPos = pos;
         this.blockState = state;
+        this.connected = ConnectedModels.of(state);
         this.biome = level.getBiome(pos);
         this.cardinalLighting = level.cardinalLighting();
         this.lightEngine = level.getLightEngine();
@@ -81,6 +84,7 @@ public final class PopRenderState extends MovingBlockRenderState {
 
     public void state(BlockState state) {
         this.blockState = state;
+        this.connected = ConnectedModels.of(state);
     }
 
     private static int looseLight(ClientLevel level, BlockPos pos, LightLayer layer) {
@@ -95,6 +99,12 @@ public final class PopRenderState extends MovingBlockRenderState {
         return allSides && p.distManhattan(at) == 1 && level.getBlockState(p).canOcclude();
     }
 
+    // the block state a neighbour cell shows: air for a loose copy and for an uncovered side, unless the model reads its
+    // neighbours to choose a texture, when a turning copy keeps looking like the block standing in place
+    private boolean open(ClientLevel level, BlockPos at, BlockPos p) {
+        return loose || !connected && uncovered(level, at, p);
+    }
+
     /** With the pose at the block's corner. */
     public void draw(RenderPass pass) {
         (pass.order == 0 ? pass.collector : pass.collector.order(pass.order)).submitMovingBlock(pass.ps, this, 0);
@@ -103,7 +113,7 @@ public final class PopRenderState extends MovingBlockRenderState {
     @Override
     public BlockState getBlockState(BlockPos pos) {
         if (pos.equals(this.blockPos)) return this.blockState;
-        return loose || uncovered(level, this.blockPos, pos) ? Blocks.AIR.defaultBlockState() : level.getBlockState(pos);
+        return open(level, this.blockPos, pos) ? Blocks.AIR.defaultBlockState() : level.getBlockState(pos);
     }
 
     @Override
@@ -138,6 +148,8 @@ public final class PopRenderState extends MovingBlockRenderState {
     public boolean allSides;
     private final float[] shades = new float[6];
     private boolean turned;
+    // the block's model picks its texture from the blocks around it (Continuity and the like): they must see the real ones
+    private boolean connected;
 
     // each side takes the shade of where the turned copy now faces (null = not turned)
     public void turn(Matrix3fc normals) {
@@ -150,10 +162,12 @@ public final class PopRenderState extends MovingBlockRenderState {
         this.allSides = false;
         this.pos = pos;
         this.blockState = state;
+        this.connected = ConnectedModels.of(state);
     }
 
     public void state(BlockState state) {
         this.blockState = state;
+        this.connected = ConnectedModels.of(state);
     }
 
     private static int looseLight(ClientLevel level, BlockPos pos, LightLayer layer) {
@@ -189,7 +203,7 @@ public final class PopRenderState extends MovingBlockRenderState {
     private final class View implements BlockAndTintGetter {
         public BlockState getBlockState(BlockPos p) {
             if (p.equals(pos)) return blockState;
-            return loose || uncovered(level, pos, p) ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
+            return loose || !connected && uncovered(level, pos, p) ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
         }
 
         public FluidState getFluidState(BlockPos p) {
