@@ -62,6 +62,7 @@
     "render_distance": 6
   },
   "scenes": [
+    "ctmbreak",
     "smoke",
     "pop",
     "burst",

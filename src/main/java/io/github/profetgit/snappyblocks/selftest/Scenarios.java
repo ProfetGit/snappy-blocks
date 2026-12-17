@@ -88,6 +88,8 @@ final class Scenarios {
         if (Arrays.asList(only.split(",")).contains("shakeedge")) names.add("shakeedge");
         // a held torch in a dark room (addon sdl, GitHub issue 66): only when named
         if (Arrays.asList(only.split(",")).contains("dynlight")) names.add("dynlight");
+        // GitHub issue 74: a block in a connected-texture wall mined with each style, then broken: only when named
+        if (Arrays.asList(only.split(",")).contains("ctmbreak")) names.add("ctmbreak");
         for (String name : names) {
             if (!only.equals("all") && !Arrays.asList(only.split(",")).contains(name)) continue;
             switch (name) {
@@ -118,6 +120,7 @@ final class Scenarios {
                 case "chiplight" -> chipLight(s);
                 case "shakeedge" -> shakeEdge(s);
                 case "dynlight" -> dynLight(s);
+                case "ctmbreak" -> ctmBreak(s);
                 default -> {
                     if (ReportScenes.NAMES.contains(name)) ReportScenes.add(s, name);
                     else ScaleScenes.add(s, name);
@@ -156,6 +159,36 @@ final class Scenarios {
                     if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
                     return mc.level.getBlockState(at.above()).isAir() ? "nothing was placed" : null;
                 });
+        }
+        s.server(srv -> platform(srv));
+    }
+
+    /**
+     * GitHub issue 74: the middle block of a 5 x 3 wall of a connected-texture block (addon ct-fabric) is mined with each
+     * style and then broken; its copy must keep the look the standing block has. Frames in out/frames/ctmbreak-*.
+     */
+    private static void ctmBreak(Script s) {
+        BlockPos at = new BlockPos(0, Y + 1, 0);
+        for (String style : new String[] {"pulse", "shake", "wobble"}) {
+            String name = "ctmbreak-" + style;
+            s.server(srv -> {
+                clearArea(srv);
+                cmd(srv, "fill -2 " + Y + " 0 2 " + (Y + 2) + " 0 minecraft:stone");
+                cmd(srv, "tp @p 0.5 " + Y + " -2.6 0 14");
+                cmd(srv, "gamemode survival @p");
+                cmd(srv, "clear @p");
+            }).waitTicks(30).run(mc -> {
+                Config.get().pulseStyle = style;
+                if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                SelfTest.startCapture(name, 120);
+            }).waitTicks(4);
+            for (int i = 0; i < 5; i++) s.run(mc -> Pulses.hit(at, net.minecraft.core.Direction.SOUTH)).waitTicks(5);
+            s.server(srv -> cmd(srv, "setblock 0 " + (Y + 1) + " 0 minecraft:air destroy")).waitTicks(40).check(name, mc -> {
+                SelfTest.stopCapture();
+                if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                Config.get().pulseStyle = "pulse";
+                return null;
+            });
         }
         s.server(srv -> platform(srv));
     }
