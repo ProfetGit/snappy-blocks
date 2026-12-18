@@ -147,6 +147,7 @@ final class Scenarios {
                 cmd(srv, "item replace entity @p weapon.mainhand with minecraft:" + block + " 8");
             }).waitTicks(30).run(mc -> {
                 if (!TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                Config.get().pulseStyle = System.getProperty("snappy_blocks.selftest.style", "pulse");
                 aim(mc, at);
             }).waitTicks(4).run(mc -> SelfTest.startCapture(name, 150));
             for (int i = 0; i < 4; i++) s.run(mc -> Pulses.hit(at, net.minecraft.core.Direction.NORTH)).waitTicks(6);
@@ -154,6 +155,7 @@ final class Scenarios {
                 new BlockHitResult(Vec3.atCenterOf(at).add(0, 0.5, 0), Direction.UP, at, false))).waitTicks(30).check(name, mc -> {
                     SelfTest.stopCapture();
                     if (TestCompat.hudHidden(mc)) TestCompat.toggleHud(mc);
+                    Config.get().pulseStyle = "pulse";
                     return mc.level.getBlockState(at.above()).isAir() ? "nothing was placed" : null;
                 });
         }

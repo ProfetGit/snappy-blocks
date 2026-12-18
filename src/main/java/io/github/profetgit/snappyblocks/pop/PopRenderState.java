@@ -24,6 +24,8 @@ import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -81,6 +83,19 @@ public final class PopRenderState extends MovingBlockRenderState {
 
     public void state(BlockState state) {
         this.blockState = state;
+    }
+
+    private PopRenderState open;
+
+    public boolean hidesNeighbours() {
+        return loose || allSides;
+    }
+
+    // the same copy with every neighbour as it is, for a model that picks its picture from them (Surroundings)
+    public PopRenderState unhidden() {
+        if (open == null) open = new PopRenderState();
+        open.init(level, blockPos, blockState);
+        return open;
     }
 
     private static int looseLight(ClientLevel level, BlockPos pos, LightLayer layer) {
@@ -170,26 +185,65 @@ public final class PopRenderState extends MovingBlockRenderState {
 
     // the piston's moving-block path: the real level around the block gives the chunk mesh's own light and shading
     public void draw(RenderPass pass) {
-        RANDOM.setSeed(blockState.getSeed(pos));
+        BlockRenderDispatcher renderer = Minecraft.getInstance().getBlockRenderer();
+        BlockAndTintGetter view = loose || allSides ? new View(false) : level;
+        boolean composed = composed(blockState);
+        long seed = blockState.getSeed(pos);
+        // Forge and NeoForge: with the model's own data, in each layer it draws in, as the chunk mesh does
+        BakedModel model = renderer.getBlockModel(blockState);
+        Object data = composed ? null : LoaderModels.data(model, new View(true), level, pos, blockState);
+        if (data != null) {
+            RANDOM.setSeed(seed);
+            for (RenderType layer : LoaderModels.layers(model, blockState, RANDOM, data)) {
+                RenderType into = layer == RenderType.translucent() ? RenderType.translucentMovingBlock() : layer;
+                VertexConsumer buffer = begin(pass, into);
+                RANDOM.setSeed(seed);
+                LoaderModels.draw(renderer, blockState, pos, view, pass.ps, AoConsumer.wrap(buffer), !allSides, RANDOM, data, layer);
+                end(pass, into, buffer);
+            }
+            return;
+        }
+        RANDOM.setSeed(seed);
         RenderType type = layer(blockState, RANDOM);
         // every quad goes into this one buffer, also the see-through overlays a connected-texture model keeps in a
         // layer of their own: the solid shader would show their empty pixels black
-        if (type == RenderType.solid() && composed(blockState)) type = RenderType.cutoutMipped();
+        if (type == RenderType.solid() && composed) type = RenderType.cutoutMipped();
         if (type == RenderType.translucent()) type = RenderType.translucentMovingBlock();
-        RANDOM.setSeed(blockState.getSeed(pos));
+        VertexConsumer buffer = begin(pass, type);
+        RANDOM.setSeed(seed);
+        if (composed && (loose || allSides)) {
+            renderer.getModelRenderer().tesselateBlock(view, Surroundings.real(BakedModel.class, model, view, new View(true)), blockState, pos,
+                pass.ps, AoConsumer.wrap(buffer), !allSides, RANDOM, seed, OverlayTexture.NO_OVERLAY);
+        } else {
+            renderer.renderBatched(blockState, pos, view, pass.ps, AoConsumer.wrap(buffer), !allSides, RANDOM);
+        }
+        end(pass, type, buffer);
+    }
+
+    private VertexConsumer begin(RenderPass pass, RenderType type) {
         VertexConsumer buffer = pass.buffers.getBuffer(type);
         ShaderPack.tagging(blockState, pos);
         ShaderPack.tag(buffer);
-        Minecraft.getInstance().getBlockRenderer().renderBatched(blockState, pos, loose || allSides ? new View() : level, pass.ps, AoConsumer.wrap(buffer), !allSides, RANDOM);
+        return buffer;
+    }
+
+    private static void end(RenderPass pass, RenderType type, VertexConsumer buffer) {
         ShaderPack.untag(buffer);
         ShaderPack.tagging(null, null);
         pass.used(type);
     }
 
     private final class View implements BlockAndTintGetter {
+        // every neighbour as it is: what a model picks its picture from, not what the renderer lights and culls with
+        private final boolean real;
+
+        View(boolean real) {
+            this.real = real;
+        }
+
         public BlockState getBlockState(BlockPos p) {
             if (p.equals(pos)) return blockState;
-            return loose || uncovered(level, pos, p) ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
+            return !real && (loose || uncovered(level, pos, p)) ? Blocks.AIR.defaultBlockState() : level.getBlockState(p);
         }
 
         public FluidState getFluidState(BlockPos p) {
@@ -201,7 +255,7 @@ public final class PopRenderState extends MovingBlockRenderState {
         }
 
         public int getBrightness(LightLayer layer, BlockPos p) {
-            return loose || uncovered(level, pos, p) ? looseLight(level, pos, layer) : level.getBrightness(layer, p);
+            return !real && (loose || uncovered(level, pos, p)) ? looseLight(level, pos, layer) : level.getBrightness(layer, p);
         }
 
         public float getShade(Direction direction, boolean shade) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.96 — 2026-12-18
+
+- Fixed: blocks with connected textures (Fusion, Continuity) could switch to their lone, unconnected picture while being placed, mined or broken. The animation now keeps the same picture as the block it stands in for.
+
 ## 0.0.95 — 2026-12-15
 
 - Fixed: a block from another mod that is drawn by special code instead of a normal model (for example the AntOS computer) broke as a plain textured cube. It now breaks the way it does without Snappy Blocks. Vanilla blocks such as chests and lecterns keep the break animation.

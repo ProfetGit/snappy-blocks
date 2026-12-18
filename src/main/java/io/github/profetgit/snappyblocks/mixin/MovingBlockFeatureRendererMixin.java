@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.profetgit.snappyblocks.Compat;
 import io.github.profetgit.snappyblocks.pop.PopRenderState;
 import io.github.profetgit.snappyblocks.pop.ShaderPack;
+import io.github.profetgit.snappyblocks.pop.Surroundings;
 import io.github.profetgit.snappyblocks.pop.ThinModel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
@@ -33,6 +34,8 @@ public abstract class MovingBlockFeatureRendererMixin {
                 model = new ThinModel(core, model);
                 Compat.timberThinCopies++;
             }
+            if (level instanceof PopRenderState p && p.hidesNeighbours() && !model.getClass().getName().startsWith("net.minecraft."))
+                model = Surroundings.real(BlockStateModel.class, model, level, p.unhidden());
             original.call(renderer, output, x, y, z, level, pos, state, model, seed);
         } finally {
             ShaderPack.aoCopy = false;
